@@ -35,7 +35,6 @@ h3{font-size:15px;color:var(--muted);font-weight:600;margin:0 0 10px}
 .input:focus{border-color:var(--accent)}
 textarea.input{resize:vertical;min-height:70px;font-family:inherit}
 .pin{letter-spacing:14px;text-align:center;font-size:24px}
-.code-input{letter-spacing:8px;text-align:center;font-size:22px;font-family:monospace}
 .btn{width:100%;padding:13px;border-radius:12px;border:none;cursor:pointer;font-size:15px;font-weight:600;
   background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-family:inherit;transition:transform .1s}
 .btn:active{transform:scale(.98)}
@@ -112,17 +111,11 @@ textarea.input{resize:vertical;min-height:70px;font-family:inherit}
 .pvz-name{font-weight:600;font-size:14px}
 .pvz-city{color:#a5b8ff;font-size:12px;margin-top:2px;font-weight:600}
 .pvz-address{color:var(--muted);font-size:12px;margin-top:2px}
-.pvz-schedule{color:var(--muted);font-size:12px;margin-top:2px}
 .qr-box{background:#fff;padding:14px;border-radius:16px;display:flex;justify-content:center;margin:14px 0}
 .code-box{font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;color:#a5b8ff;
   font-family:monospace;padding:16px;background:#0a1024;border-radius:14px;border:1px dashed var(--border);margin-bottom:14px}
 .app-row{padding:14px;background:var(--card2);border-radius:14px;margin-bottom:10px}
 .app-head{display:flex;justify-content:space-between;margin-bottom:8px;align-items:center}
-.app-row .address{font-size:14px;margin-bottom:4px}
-.app-row .schedule{color:var(--muted);font-size:13px;margin-bottom:4px}
-.app-row .contact{color:var(--muted);font-size:12px;margin-bottom:10px}
-.row-btns{display:flex;gap:8px}
-.row-btns .btn{flex:1;padding:9px;font-size:13px}
 .creds-box{background:#0a1024;border:1px dashed var(--border);border-radius:12px;padding:12px;margin:10px 0;
   font-family:monospace;font-size:14px}
 .creds-box .row{display:flex;justify-content:space-between;padding:4px 0}
@@ -133,7 +126,6 @@ textarea.input{resize:vertical;min-height:70px;font-family:inherit}
 @keyframes up{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 .nav-badge{background:var(--err);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;
   margin-left:4px;font-weight:700}
-.ord-meta{font-size:11px;color:var(--muted);margin-top:6px;word-break:break-all;font-family:monospace}
 .stars{display:inline-flex;gap:2px;font-size:16px;letter-spacing:1px}
 .stars .off{color:#2d3766}
 .review{background:var(--card2);border-radius:12px;padding:12px;margin-bottom:10px}
@@ -330,10 +322,6 @@ function toast(msg, type){
 }
 function openModal(id){ document.getElementById(id).classList.add('show'); }
 function closeModal(id){ document.getElementById(id).classList.remove('show'); }
-function getTodayStr() {
-  const d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-}
 
 function statusLabel(s){
   if (s === 'sc_pending') return 'В сортировочном центре';
@@ -382,7 +370,6 @@ function renderSoon(){
   requestAnimationFrame(()=>{ renderPending = false; render(); });
 }
 
-/* ====== LOGIN ====== */
 function renderLogin(){
   const l = loginState;
   const root = document.getElementById('root');
@@ -552,7 +539,7 @@ function logout(){
   render();
 }
 
-/* ====== CART ====== */
+/* CART */
 async function addToCart(pid){
   await db.ref('users/'+state.phone+'/cart/'+pid).transaction(q => (q||0) + 1);
   toast('Добавлено в корзину', 'ok');
@@ -657,7 +644,7 @@ async function payOrder(orderId) {
   toast('Заказ успешно оплачен', 'ok');
 }
 
-/* ====== CODE GENERATORS ====== */
+/* CODE GENERATORS */
 function genPassword(len=8){
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
   let p = '';
@@ -690,7 +677,7 @@ async function generateBoxCode(){
   throw new Error('Не удалось сгенерировать код коробки');
 }
 
-/* ====== PVZ APPLICATION ====== */
+/* PVZ APPLICATION */
 async function submitPvzApplication(name, city, address, schedule){
   name=name.trim(); city=city.trim(); address=address.trim(); schedule=schedule.trim();
   if (!name || !city || !address || !schedule) throw new Error('Заполните все поля');
@@ -793,7 +780,7 @@ async function deleteSortingCenter(scId){
   toast('Удалён', 'ok');
 }
 
-/* ====== REVIEWS ====== */
+/* REVIEWS */
 function canReview(productId){
   const orders = state.user.orders || {};
   for (const o of Object.values(orders)){
@@ -883,7 +870,7 @@ function productImgHtml(p, big){
   return `<span style="font-size:${sz}px">${esc(p.emoji||'📦')}</span>`;
 }
 
-/* ====== RENDER ====== */
+/* RENDER */
 function render(){
   if (!state.phone){ renderLogin(); return; }
   if (!state.user){ document.getElementById('root').innerHTML = '<div class="empty">Загрузка…</div>'; return; }
@@ -959,7 +946,7 @@ function viewCart(){
     <button class="btn" id="btnCheckout" style="margin-top:14px">Оформить заказ</button>`;
 }
 
-/* ====== ORDERS (с возвратами) ====== */
+/* ORDERS — с поддержкой накопленных возвратов */
 function viewOrders(){
   const list = Object.entries(state.user.orders||{}).map(([id,v])=>({id,...v})).sort((a,b)=>b.ts-a.ts);
   if (!list.length) return `<h2>Мои заказы</h2><div class="empty">Заказов пока нет</div>`;
@@ -972,12 +959,16 @@ function viewOrders(){
     const issuedAt = o.issuedAt || 0;
     const within14 = issuedAt && (Date.now() - issuedAt < 14*24*3600*1000);
 
-    const returnedIds = (o.return && o.return.items) || [];
+    // Накопленные возвраты
+    const returnedIds = [
+      ...(o.returnedItems || []),
+      ...((o.return && o.return.status === 'done') ? (o.return.items||[]) : []),
+    ];
     const returnableItems = (o.items||[]).filter(it => !returnedIds.includes(it.id));
     const returnAllowed = (isIssued || isPartiallyReturned) && within14 && returnableItems.length > 0;
     const hasPendingReturn = o.return && o.return.status === 'pending';
     const hasDoneReturn = o.return && o.return.status === 'done';
-    const canShowPermanentQR = isIssued && within14 && !hasPendingReturn;
+    const canShowPermanentQR = (isIssued || isPartiallyReturned) && within14 && !hasPendingReturn;
 
     return `<div class="order" data-orderclick="${o.id}">
       <div class="order-head">
@@ -1005,7 +996,7 @@ function viewOrders(){
   }).join('');
 }
 
-/* ====== RETURN MODAL (клиент) ====== */
+/* RETURN MODAL (клиент) */
 function openReturnModal(orderId){
   const o = (state.user.orders||{})[orderId];
   if (!o) return;
@@ -1013,7 +1004,10 @@ function openReturnModal(orderId){
   if (!issuedAt || Date.now() - issuedAt > 14*24*3600*1000){
     toast('Срок возврата (14 дней) истёк', 'err'); return;
   }
-  const returnedIds = (o.return && o.return.items) || [];
+  const returnedIds = [
+    ...(o.returnedItems || []),
+    ...((o.return && o.return.status === 'done') ? (o.return.items||[]) : []),
+  ];
   const returnable = (o.items||[]).filter(it => !returnedIds.includes(it.id));
   if (!returnable.length){ toast('Все товары уже возвращены', 'err'); return; }
 
@@ -1049,6 +1043,7 @@ function openReturnModal(orderId){
     const btn = document.getElementById('btnSubmitReturn');
     btn.disabled = true; btn.textContent = 'Создаём…';
     try {
+      // НЕ перезаписываем returnedItems — только текущую заявку
       await db.ref('users/'+state.phone+'/orders/'+orderId+'/return').set({
         reason, items: selected, ts: Date.now(), status: 'pending',
       });
@@ -1064,7 +1059,7 @@ function openReturnModal(orderId){
   openModal('returnModal');
 }
 
-/* ====== SUPPORT ====== */
+/* SUPPORT */
 function viewSupport(){
   const msgs = Object.entries(state.supportMsgs||{}).map(([id,m])=>({id,...m})).sort((a,b)=>a.ts-b.ts);
   return `<h2>Поддержка</h2>
@@ -1084,7 +1079,7 @@ function viewSupport(){
     </div>`;
 }
 
-/* ====== PROFILE ====== */
+/* PROFILE */
 function viewProfile(isAdmin){
   const pa = state.user.pvzApp;
   const canApply = !pa || pa.status === 'rejected' || pa.status === 'deleted';
@@ -1108,7 +1103,7 @@ function viewProfile(isAdmin){
         <div class="row"><span>Логин:</span><b>${esc(pa.login)}</b></div>
         <div class="row"><span>Пароль:</span><b>${esc(pa.password)}</b></div>
       </div>
-      <p class="muted small" style="margin:0">Войдите в приложение ПВЗ по этим данным (файл <code>pvz.html</code>).</p>
+      <p class="muted small" style="margin:0">Войдите в приложение ПВЗ по этим данным (<code>pvz.html</code>).</p>
     </div>`;
   } else if (pa && pa.status === 'rejected'){
     pvzBlock = `<div class="card"><h3>Заявка отклонена</h3><p class="muted small" style="margin:0">Можно подать снова.</p></div>`;
@@ -1145,7 +1140,7 @@ function viewProfile(isAdmin){
     <button class="btn ghost" id="btnLogout">Выйти</button>`;
 }
 
-/* ====== ADMIN ====== */
+/* ADMIN */
 function viewAdmin(){
   const apps = Object.entries(state.applications).sort(([,a],[,b])=>b.ts-a.ts);
   const pending = apps.filter(([,a])=>a.status==='pending');
@@ -1291,7 +1286,7 @@ function bindView(){
   if (chatMsgs) chatMsgs.scrollTop = chatMsgs.scrollHeight;
 }
 
-/* ====== PVZ PICKER ====== */
+/* PVZ PICKER */
 function filterPvzEntries(){
   const q = (state.pvzSearch||'').trim().toLowerCase();
   const entries = Object.entries(state.pvzList);
@@ -1376,14 +1371,13 @@ function openCheckoutModal(){
   openModal('checkoutModal');
 }
 
-/* ====== QR: заказ и возврат (ВЕЧНЫЙ) ====== */
+/* QR: заказ и возврат (ВЕЧНЫЙ) */
 function showOrderQr(orderId, isReturn){
   const o = (state.user.orders||{})[orderId];
   if (!o) return;
 
   let val = 'mkt:'+orderId;
   if (isReturn) {
-    // ВЕЧНЫЙ QR возврата — не содержит даты
     val = 'ret:' + orderId;
     document.getElementById('orderQrDesc').textContent = 'Покажите этот QR для возврата в ПВЗ (действует 14 дней с момента получения)';
   } else {
@@ -1410,7 +1404,7 @@ function showScQr(scId) {
   openModal('scQrModal');
 }
 
-/* ====== PRODUCT MODAL ====== */
+/* PRODUCT MODAL */
 async function openProductModal(productId){
   const p = PRODUCT_MAP[productId];
   if (!p) return;
@@ -1533,7 +1527,7 @@ function openReviewModal(productId){
   openModal('reviewModal');
 }
 
-/* ====== WALLET TOPUP ====== */
+/* WALLET TOPUP */
 document.getElementById('btnTopupWallet').onclick = async () => {
   const val = Number(document.getElementById('walletTopupAmount').value);
   if (!val || val <= 0) { toast('Введите корректную сумму', 'err'); return; }
@@ -1547,7 +1541,7 @@ document.getElementById('btnTopupWallet').onclick = async () => {
   btn.disabled = false; btn.textContent = 'Пополнить';
 };
 
-/* ====== GLOBAL CLICK HANDLER ====== */
+/* GLOBAL CLICK HANDLER */
 document.addEventListener('click', async (e) => {
   const closeBtn = e.target.closest('[data-close]');
   if (closeBtn){ closeModal(closeBtn.dataset.close); return; }
@@ -1627,7 +1621,7 @@ document.addEventListener('click', async (e) => {
   if (delSc){ try { await deleteSortingCenter(delSc.dataset.delsc); } catch(err){ toast(err.message,'err'); } return; }
 });
 
-/* ====== APPLY PVZ ====== */
+/* APPLY PVZ */
 document.getElementById('btnApplyPvz').onclick = async () => {
   try {
     await submitPvzApplication(
@@ -1641,14 +1635,14 @@ document.getElementById('btnApplyPvz').onclick = async () => {
   } catch(err){ toast(err.message,'err'); }
 };
 
-/* ====== BOOT ====== */
+/* BOOT */
 (function boot(){
   const saved = localStorage.getItem('mkt_phone');
   if (saved){ state.phone = saved; subscribeUser(saved); }
   else render();
 })();
 
-/* ====== PWA ====== */
+/* PWA */
 if ('serviceWorker' in navigator){
   navigator.serviceWorker.register('client-sw.js').catch(()=>{});
 }
