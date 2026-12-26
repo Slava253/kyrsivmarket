@@ -1,0 +1,14 @@
+{
+  "name": "Курсив Маркет — Поддержка",
+  "short_name": "Курсив Поддержка",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fa",
+  "theme_color": "#9b59b6",
+  "lang": "ru",
+  "icons": [
+    { "src": "../icons/icon-podderzka.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
