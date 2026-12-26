@@ -1,13 +1,12 @@
 /* ============================================================
-   SC PWA — общие утилиты, хранилище, сканер, чат
+   Курсив Маркет — общие утилиты
    ============================================================ */
 
 const KEYS = {
-  BOXES: 'sc_boxes',
-  QUICK_REPLIES: 'sc_quick_replies',
-  CHAT: 'sc_chat',
-  ORDERS: 'sc_orders',
-  ROLE: 'sc_role',
+  BOXES: 'km_boxes',
+  QUICK_REPLIES: 'km_quick_replies',
+  CHAT: 'km_chat',
+  ORDERS: 'km_orders',
 };
 
 const DEFAULTS = {
@@ -37,7 +36,7 @@ function esc(s) {
 }
 
 /* ---------- Cross-tab sync ---------- */
-const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('sc-pwa') : null;
+const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('kursiv-market') : null;
 function broadcast(type, data) { if (channel) channel.postMessage({ type, data }); }
 function subscribe(fn) { if (channel) channel.addEventListener('message', e => fn(e.data)); }
 
@@ -153,22 +152,12 @@ function addChatMessage(msg) {
 function getOrders() { return loadJSON(KEYS.ORDERS, DEFAULTS.orders); }
 function saveOrders(list) { saveJSON(KEYS.ORDERS, list); broadcast('orders', list); }
 
-/* ---------- Roles ---------- */
+/* ---------- Role ---------- */
 function setRole(role) {
-  localStorage.setItem(KEYS.ROLE, role);
   document.body.dataset.role = role;
-  const badge = document.getElementById('role-badge');
-  const names = {
-    client: 'Клиент', pvz: 'ПВЗ', seller: 'Продавец',
-    podderzka: 'Поддержка', sc: 'Сотрудник СЦ', curier: 'Курьер',
-  };
-  if (badge) badge.textContent = names[role] || role;
 }
 
 /* ---------- Init ---------- */
 document.addEventListener('DOMContentLoaded', () => {
   renderNetStatus();
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('service-worker.js').catch(() => {});
-  }
 });
