@@ -1,0 +1,14 @@
+{
+  "name": "Курсив Маркет — Продавец",
+  "short_name": "Курсив Продавец",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fa",
+  "theme_color": "#f39c12",
+  "lang": "ru",
+  "icons": [
+    { "src": "../icons/icon-seller.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
