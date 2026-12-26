@@ -1,901 +1,825 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
-<meta name="theme-color" content="#0b1020"/>
-<title>Курсив Маркет — ПВЗ</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ПВЗ — Управление заказами и возвратами</title>
+
+<!-- Библиотека генерации QR-кодов -->
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<!-- Библиотека сканирования QR через камеру -->
+<script src="https://unpkg.com/html5-qrcode" defer></script>
+
 <style>
-:root{--bg:#0b1020;--card:#141b33;--card2:#1b2444;--text:#e8ecff;--muted:#8b95c2;
-  --accent:#5b7cff;--accent2:#7c5bff;--ok:#25d18a;--err:#ff5b6e;--warn:#ffc107;
-  --blue:#5b9cff;--orange:#ff8a00;--border:#26305a}
-*{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-  background:radial-gradient(1200px 800px at 20% -10%, #1a2350, #0b1020 60%);
-  color:var(--text);min-height:100vh;-webkit-tap-highlight-color:transparent}
-.wrap{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
-.header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border)}
-.logo-sm{font-weight:700}
-.logo-sm span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px;border-bottom:1px solid var(--border);
-  position:sticky;top:0;background:rgba(11,16,32,.9);backdrop-filter:blur(10px);z-index:10}
-.tabs::-webkit-scrollbar{display:none}
-.tab{padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--border);
-  color:var(--muted);white-space:nowrap;cursor:pointer;font-size:14px;font-family:inherit}
-.tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
-.content{padding:16px;flex:1;padding-bottom:40px}
-h2{font-size:20px;margin:0 0 12px}
-.muted{color:var(--muted)} .small{font-size:12px}
-.input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--border);
-  background:#0f1530;color:var(--text);font-size:15px;margin-bottom:10px;font-family:inherit;outline:none}
-.input:focus{border-color:var(--accent)}
-.btn{width:100%;padding:13px;border-radius:12px;border:none;cursor:pointer;font-size:15px;font-weight:600;
-  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-family:inherit;transition:transform .1s;margin-bottom:8px}
-.btn:active{transform:scale(.98)}
-.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
-.btn.small{width:auto;padding:8px 14px;font-size:13px;border-radius:10px;margin:0}
-.btn.ok{background:var(--ok)} .btn.blue{background:linear-gradient(135deg,#4b8cff,#6b6bff)}
-.btn.warn{background:var(--warn);color:#000} .btn.err{background:var(--err)}
-.login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
-.panel{width:100%;max-width:400px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px}
-.brand{text-align:center;margin-bottom:20px}
-.logo{width:56px;height:56px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;
-  font-size:28px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));margin-bottom:10px}
-.err{color:var(--err);font-size:13px;min-height:18px;margin-bottom:8px}
-.empty{padding:40px 20px;text-align:center;color:var(--muted)}
-.order{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
-.order-head{display:flex;justify-content:space-between;margin-bottom:8px;align-items:center;gap:8px;flex-wrap:wrap}
-.badge{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
-.badge.transit{background:rgba(91,156,255,.15);color:var(--blue)}
-.badge.ready{background:rgba(37,209,138,.15);color:var(--ok)}
-.badge.issued{background:rgba(139,149,194,.15);color:var(--muted)}
-.badge.returned{background:rgba(255,138,0,.15);color:var(--orange)}
-.badge.sc{background:rgba(255,193,7,.15);color:var(--warn)}
-.badge.courier{background:rgba(124,91,255,.15);color:var(--accent2)}
-.badge.paid{background:rgba(37,209,138,.15);color:var(--ok)}
-.badge.unpaid{background:rgba(255,91,110,.15);color:var(--err)}
-.badge.pending{background:rgba(255,193,7,.15);color:var(--warn)}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);z-index:1000;
-  display:none;align-items:center;justify-content:center;padding:20px}
-.modal.show{display:flex}
-.modal-body{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;
-  width:100%;max-width:460px;max-height:92vh;overflow-y:auto}
-.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
-.modal-head b{font-size:17px}
-.close-btn{background:transparent;border:1px solid var(--border);color:var(--muted);width:32px;height:32px;
-  border-radius:10px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:12px;
-  background:var(--card2);border:1px solid var(--border);font-size:14px;z-index:9999;max-width:90vw}
-.toast.ok{border-color:var(--ok)} .toast.err{border-color:var(--err)}
-.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.prog{height:6px;background:#0f1530;border-radius:999px;overflow:hidden;margin:8px 0}
-.prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
-.unit-row{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:var(--card2);
-  border-radius:8px;margin-bottom:4px;font-size:12px;gap:8px}
-.cell-big{font-size:28px;font-weight:800;color:#a5b8ff;text-align:center;padding:12px;
-  background:#0a1024;border-radius:14px;border:1px dashed var(--border);margin-bottom:12px}
-.check-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:var(--card2);
-  margin-bottom:6px;cursor:pointer;border:1px solid transparent;transition:.15s}
-.check-row:has(input:checked){border-color:var(--accent);background:rgba(91,124,255,.1)}
-.check-row input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex-shrink:0}
-.pay-anim{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);z-index:3000;
-  display:none;align-items:center;justify-content:center;padding:20px}
-.pay-anim.show{display:flex}
-.pay-box{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:32px 28px;
-  width:100%;max-width:360px;text-align:center}
-.pay-spinner{width:56px;height:56px;border-radius:50%;border:5px solid #1b2444;border-top-color:var(--accent);
-  margin:0 auto 16px;animation:paySpin .9s linear infinite}
-@keyframes paySpin{to{transform:rotate(360deg)}}
-.pay-title{font-size:17px;font-weight:700;margin-bottom:6px}
-.pay-sub{font-size:13px;color:var(--muted)}
-.pay-icon{font-size:52px;line-height:1;margin-bottom:12px}
-.pay-box.ok .pay-title{color:var(--ok)}
-.pay-box.err .pay-title{color:var(--err)}
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --border: #e2e6ee;
+    --text: #1a2233;
+    --muted: #6b7688;
+    --primary: #4f46e5;
+    --primary-dark: #4338ca;
+    --success: #16a34a;
+    --warning: #d97706;
+    --danger: #dc2626;
+    --info: #0284c7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #fff;
+    padding: 20px 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.1);
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+  header .subtitle { font-size: 13px; opacity: .85; margin-top: 4px; }
+
+  nav {
+    display: flex; gap: 4px; margin-top: 16px; flex-wrap: wrap;
+  }
+  nav button {
+    background: rgba(255,255,255,.12);
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all .15s;
+  }
+  nav button:hover { background: rgba(255,255,255,.22); }
+  nav button.active { background: #fff; color: var(--primary); font-weight: 600; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .tab { display: none; }
+  .tab.active { display: block; animation: fade .2s; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  .toolbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+  }
+  .toolbar h2 { margin: 0; font-size: 18px; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 16px; border-radius: 8px;
+    border: none; cursor: pointer; font-size: 14px; font-weight: 500;
+    transition: all .15s; text-decoration: none;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { filter: brightness(1.1); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { filter: brightness(1.1); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: #fff; color: var(--text); }
+  .btn-sm { padding: 6px 12px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .orders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  .order-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    transition: all .15s;
+  }
+  .order-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+  .order-head { display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px; }
+  .order-number { font-weight: 700; font-size: 15px; }
+  .order-phone { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+  }
+  .badge-ready { background: #fef3c7; color: var(--warning); }
+  .badge-issued { background: #dbeafe; color: var(--info); }
+  .badge-returned { background: #fee2e2; color: var(--danger); }
+
+  .order-actions { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+    background: var(--card); border: 2px dashed var(--border); border-radius: 12px;
+  }
+  .empty .big { font-size: 40px; margin-bottom: 10px; }
+
+  /* Модалка */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5);
+    display: none; align-items: center; justify-content: center;
+    z-index: 1000; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; padding: 24px;
+    max-width: 480px; width: 100%; max-height: 90vh; overflow: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  }
+  .modal h3 { margin: 0 0 16px; font-size: 18px; }
+  .modal .close {
+    float: right; border: none; background: transparent;
+    font-size: 24px; cursor: pointer; color: var(--muted); line-height: 1;
+  }
+
+  .form-row { margin-bottom: 14px; }
+  .form-row label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; color: var(--muted); }
+  .form-row input, .form-row select, .form-row textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 14px; font-family: inherit;
+  }
+  .form-row input:focus, .form-row select:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.1);
+  }
+
+  /* QR-модалка */
+  .qr-box {
+    text-align: center; padding: 20px; background: #fff;
+    border: 1px solid var(--border); border-radius: 12px; margin: 14px 0;
+  }
+  .qr-box canvas, .qr-box img { display: block; margin: 0 auto; }
+  .qr-token { font-family: monospace; font-size: 12px; color: var(--muted); word-break: break-all; margin-top: 10px; }
+
+  /* Сканирование */
+  #reader {
+    width: 100%; max-width: 420px; margin: 16px auto;
+    border-radius: 12px; overflow: hidden;
+    border: 2px solid var(--border);
+    background: #000;
+    min-height: 260px;
+  }
+  .scan-status {
+    padding: 14px 18px; border-radius: 10px; margin-top: 14px;
+    font-weight: 500; text-align: center;
+  }
+  .scan-status.info { background: #e0f2fe; color: var(--info); }
+  .scan-status.success { background: #dcfce7; color: var(--success); }
+  .scan-status.error { background: #fee2e2; color: var(--danger); }
+  .scan-status.hint { background: #f4f6fa; color: var(--muted); }
+
+  .manual-token { display: flex; gap: 8px; margin-top: 14px; }
+  .manual-token input { flex: 1; }
+
+  /* История */
+  .history-list { background: var(--card); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+  .history-item {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-info strong { display: block; }
+  .history-info small { color: var(--muted); }
+  .history-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+  /* Toast */
+  .toast-container {
+    position: fixed; bottom: 20px; right: 20px; z-index: 2000;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .toast {
+    background: #1a2233; color: #fff; padding: 12px 18px;
+    border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+    font-size: 14px; animation: slideIn .25s;
+    max-width: 360px;
+  }
+  .toast.success { background: var(--success); }
+  .toast.error { background: var(--danger); }
+  @keyframes slideIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  .stat-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+  }
+  .stat-card .num { font-size: 24px; font-weight: 700; }
+  .stat-card .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
 </style>
 </head>
 <body>
-<div class="wrap" id="root"></div>
 
-<div id="pvzReceiveModal" class="modal"><div class="modal-body">
-  <div class="modal-head"><b>Приёмка коробки</b><button class="close-btn" data-close="pvzReceiveModal">✕</button></div>
-  <div id="pvzReceiveInfo" class="muted small" style="margin-bottom:10px"></div>
-  <div id="pvzReceiveCell" class="cell-big">Ячейка: —</div>
-  <div class="prog"><div id="pvzReceiveProg" style="width:0"></div></div>
-  <div id="pvzReceiveTarget" class="muted small" style="margin-bottom:10px"></div>
-  <div style="display:flex;gap:8px;margin-bottom:10px">
-    <input id="pvzReceiveUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off"/>
-    <button class="btn small blue" id="pvzReceiveUnitScan" style="flex:0 0 auto">📷 Сканировать</button>
+<header>
+  <h1>📦 ПВЗ — Управление заказами</h1>
+  <div class="subtitle">Выдача, возврат по QR-коду клиента</div>
+  <nav>
+    <button class="active" data-tab="orders">Заказы</button>
+    <button data-tab="scan">Сканировать QR (возврат)</button>
+    <button data-tab="history">История возвратов</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ================= ЗАКАЗЫ ================= -->
+  <section id="tab-orders" class="tab active">
+    <div class="stat-row" id="statsRow"></div>
+    <div class="toolbar">
+      <h2>Список заказов</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="openAddModal()">+ Новый заказ</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportData()">Экспорт</button>
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('importFile').click()">Импорт</button>
+        <input id="importFile" type="file" accept="application/json" style="display:none" onchange="importData(event)">
+        <button class="btn btn-ghost btn-sm" onclick="clearDemo()">Очистить всё</button>
+      </div>
+    </div>
+    <div id="ordersList" class="orders-grid"></div>
+  </section>
+
+  <!-- ================= СКАНИРОВАНИЕ ================= -->
+  <section id="tab-scan" class="tab">
+    <div class="toolbar">
+      <h2>Сканирование QR клиента для возврата</h2>
+      <button class="btn btn-ghost btn-sm" onclick="stopScan()">Остановить камеру</button>
+    </div>
+    <p style="color:var(--muted);font-size:14px;margin-top:0">
+      Клиент должен показать QR-код из мобильного приложения. Возврат возможен <strong>только для выданных</strong> заказов.
+    </p>
+
+    <div id="reader"></div>
+
+    <div id="scanStatus" class="scan-status hint">
+      Нажмите «Начать сканирование» или введите токен вручную.
+    </div>
+
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="startScan()">▶ Начать сканирование</button>
+    </div>
+
+    <div class="manual-token">
+      <input id="manualToken" type="text" placeholder="Введите QR-токен вручную (например, qr-PVZ-1234-5678)">
+      <button class="btn btn-success" onclick="processManualToken()">Оформить возврат</button>
+    </div>
+
+    <div style="margin-top:24px">
+      <h3 style="font-size:15px;color:var(--muted);margin-bottom:8px">Последние операции</h3>
+      <div id="scanLog" class="history-list"></div>
+    </div>
+  </section>
+
+  <!-- ================= ИСТОРИЯ ================= -->
+  <section id="tab-history" class="tab">
+    <div class="toolbar">
+      <h2>История возвратов</h2>
+      <button class="btn btn-ghost btn-sm" onclick="clearHistory()">Очистить историю</button>
+    </div>
+    <div id="historyList" class="history-list"></div>
+  </section>
+</main>
+
+<!-- ================= МОДАЛКА: ДОБАВЛЕНИЕ ЗАКАЗА ================= -->
+<div class="modal-bg" id="addModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('addModal')">×</button>
+    <h3>Новый заказ</h3>
+    <div class="form-row">
+      <label>ФИО клиента (необязательно)</label>
+      <input id="fName" type="text" placeholder="Иван Иванов">
+    </div>
+    <div class="form-row">
+      <label>Телефон клиента</label>
+      <input id="fPhone" type="tel" placeholder="+7 999 000-00-00" required>
+    </div>
+    <div class="form-row">
+      <label>Номер заказа (оставьте пустым — сгенерируется)</label>
+      <input id="fNumber" type="text" placeholder="PVZ-2024-0001">
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-ghost" onclick="closeModal('addModal')">Отмена</button>
+      <button class="btn btn-primary" onclick="addOrder()">Создать заказ</button>
+    </div>
   </div>
-  <div id="pvzReceiveUnits" style="margin-bottom:12px"></div>
-  <button class="btn ok" id="pvzReceiveFinish">Завершить приёмку</button>
-</div></div>
+</div>
 
-<div id="returnModal" class="modal"><div class="modal-body" id="returnModalBody"></div></div>
-
-<div id="payAnim" class="pay-anim"><div class="pay-box" id="payBox">
-  <div id="payIcon"><div class="pay-spinner"></div></div>
-  <div class="pay-title" id="payTitle">Ожидайте, оплата товаров</div>
-  <div class="pay-sub" id="paySub"></div>
-  <div id="payActions" style="margin-top:16px;display:none">
-    <button class="btn ok" id="payCashBtn">Оплачено наличными в ПВЗ</button>
-    <button class="btn ghost" id="payCancelBtn">Отмена</button>
+<!-- ================= МОДАЛКА: КАРТОЧКА ЗАКАЗА С QR ================= -->
+<div class="modal-bg" id="qrModal">
+  <div class="modal">
+    <button class="close" onclick="closeModal('qrModal')">×</button>
+    <h3 id="qrModalTitle">Карточка заказа</h3>
+    <div id="qrModalBody"></div>
   </div>
-</div></div>
+</div>
 
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="scanner.js"></script>
+<div class="toast-container" id="toasts"></div>
+
 <script>
-const firebaseConfig = {
-  apiKey: "AIzaSyBlZ5ZtyTXgtXxSJAx1jOxwhTrzlHRJmo",
-  authDomain: "bk-cashier.firebaseapp.com",
-  databaseURL: "https://bk-cashier-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "bk-cashier",
-  storageBucket: "bk-cashier.firebasestorage.app",
-  messagingSenderId: "385000840969",
-  appId: "1:385000840969:web:1ec8d09176b6551dc0fdd8"
-};
-firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
-db.goOnline();
+/* =========================================================
+   ХРАНИЛИЩЕ
+   ========================================================= */
+const STORAGE_KEY = 'pvz_orders_v1';
+const LOG_KEY = 'pvz_scan_log_v1';
 
-const fmt = n => new Intl.NumberFormat('ru-RU').format(Number(n)||0) + ' ₽';
-const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function toast(m,t){const e=document.createElement('div');e.className='toast '+(t||'');e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2800);}
-function openModal(id){document.getElementById(id).classList.add('show');}
-function closeModal(id){document.getElementById(id).classList.remove('show');}
-function safeUnsub(fn){if(fn){try{fn();}catch(e){console.warn(e);}}}
-function statusLabel(s){
-  if(s==='sc_pending')return 'В сортировочном центре';
-  if(s==='pending'||s==='transit')return 'В пути';
-  if(s==='ready')return 'Готов к выдаче';
-  if(s==='issued')return 'Выдан';
-  if(s==='returned')return 'Возвращён';
-  if(s==='partially_returned')return 'Частичный возврат';
-  return s||'—';
+let orders = loadOrders();
+let scanLog = loadScanLog();
+
+function loadOrders() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
 }
-function statusClass(s){
-  if(s==='sc_pending')return 'sc';
-  if(s==='pending'||s==='transit')return 'transit';
-  if(s==='ready')return 'ready';
-  if(s==='issued')return 'issued';
-  if(s==='returned'||s==='partially_returned')return 'returned';
-  return 'transit';
+function saveOrders() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+}
+function loadScanLog() {
+  try {
+    const raw = localStorage.getItem(LOG_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function saveScanLog() {
+  localStorage.setItem(LOG_KEY, JSON.stringify(scanLog.slice(0, 50)));
 }
 
-/* ---- Оплата по штукам ---- */
-function orderUnits(o){ return Array.isArray(o.units)?o.units:[]; }
-function legacyAllPaid(o){
-  const u=orderUnits(o);
-  return o.paymentStatus==='paid' && !u.some(x=>x&&x.paidAt);
+/* =========================================================
+   УТИЛИТЫ
+   ========================================================= */
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function genToken() {
+  return 'qr-PVZ-' + Math.floor(Math.random() * 900000 + 100000).toString(36).toUpperCase()
+       + '-' + Date.now().toString(36).toUpperCase();
 }
-function unitIsPaid(o,u){
-  if(!u)return false;
-  if(u.paidAt)return true;
-  return legacyAllPaid(o);
+function genOrderNumber() {
+  const d = new Date();
+  return 'PVZ-' + d.getFullYear() + '-' + Math.floor(Math.random() * 9000 + 1000);
 }
-function paymentSummary(o){
-  const units=orderUnits(o);
-  if(!units.length){
-    if(o.paymentStatus==='paid')return{paid:0,total:0,all:true,any:true};
-    return{paid:0,total:0,all:false,any:false};
-  }
-  let paid=0;
-  if(legacyAllPaid(o))paid=units.length;
-  else paid=units.filter(u=>u&&u.paidAt).length;
-  return{paid,total:units.length,all:paid===units.length,any:paid>0};
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-function priceOfUnit(order,u){
-  const items=order.items||[];
-  const it=items.find(i=>i.id===u.productId);
-  return it?(Number(it.price)||0):0;
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(message, type = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = message;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+}
+function beep(ok = true) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = ok ? 880 : 220;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+    osc.start(); osc.stop(ctx.currentTime + 0.2);
+  } catch {}
 }
 
-const state={pvzId:null,pvz:null,orders:{},tab:'receive',receive:null,issue:null};
-let unsubPvz=null,unsubIdx=null;
-
-function loginRender(){
-  document.getElementById('root').innerHTML=`
-    <div class="login-wrap"><div class="panel">
-      <div class="brand"><div class="logo">П</div><h1>ПВЗ</h1></div>
-      <h2>Вход</h2>
-      <input id="loginInput" class="input" placeholder="Логин" autocomplete="off"/>
-      <input id="passInput" class="input" type="password" placeholder="Пароль"/>
-      <div class="err" id="err"></div>
-      <button class="btn" id="btnLogin">Войти</button>
-    </div></div>`;
-  document.getElementById('btnLogin').onclick=doLogin;
-  document.getElementById('passInput').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
-}
-async function doLogin(){
-  const login=document.getElementById('loginInput').value.trim().toLowerCase();
-  const pass=document.getElementById('passInput').value.trim();
-  const err=document.getElementById('err');
-  if(!login||!pass){err.textContent='Заполните оба поля';return;}
-  const s=await db.ref('pvzLogins/'+login).once('value');
-  if(!s.exists()||s.val().password!==pass){err.textContent='Неверный логин или пароль';return;}
-  localStorage.setItem('mkt_pvz_login',login);
-  state.pvzId=s.val().pvzId;
-  initPvz();
-}
-function initPvz(){
-  safeUnsub(unsubPvz);safeUnsub(unsubIdx);
-  const pRef=db.ref('pvz/'+state.pvzId);
-  const pCb=s=>{state.pvz=s.val()||{};render();};
-  pRef.on('value',pCb);unsubPvz=()=>pRef.off('value',pCb);
-  const iRef=db.ref('orderIndex');
-  const iCb=s=>{
-    const all=s.val()||{};
-    state.orders={};
-    for(const[id,o]of Object.entries(all)){if(o.pvzId===state.pvzId)state.orders[id]=o;}
-    render();
+/* =========================================================
+   НАВИГАЦИЯ
+   ========================================================= */
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'history') renderHistory();
+    if (btn.dataset.tab === 'scan') renderScanLog();
+    if (btn.dataset.tab !== 'scan') stopScan();
   };
-  iRef.on('value',iCb);unsubIdx=()=>iRef.off('value',iCb);
+});
+
+/* =========================================================
+   РЕНДЕР СПИСКА ЗАКАЗОВ
+   ========================================================= */
+function statusLabel(s) {
+  return { ready: 'Ожидает выдачи', issued: 'Выдан', returned: 'Возвращён' }[s] || s;
 }
 
-function genCell(){
-  const occupied=new Set();
-  for(const o of Object.values(state.orders)){
-    if(o&&o.status==='ready'&&o.cell)occupied.add(Number(o.cell));
-  }
-  for(let i=0;i<300;i++){
-    const n=Math.floor(Math.random()*350)+1;
-    if(!occupied.has(n))return n;
-  }
-  return Math.floor(Math.random()*350)+1;
-}
-
-function render(){
-  if(!state.pvzId||!state.pvz){loginRender();return;}
-  const incoming=Object.entries(state.orders).filter(([,o])=>o.status==='transit').sort(([,a],[,b])=>b.ts-a.ts);
-  const ready=Object.entries(state.orders).filter(([,o])=>o.status==='ready').sort(([,a],[,b])=>b.ts-a.ts);
-  const history=Object.entries(state.orders).filter(([,o])=>['issued','returned','partially_returned'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts).slice(0,50);
-
-  const tabs=[
-    {id:'receive',label:`Приёмка (${incoming.length})`},
-    {id:'issue',label:`Выдача (${ready.length})`},
-    {id:'history',label:'История'}
-  ];
-
-  let content='';
-  if(state.tab==='receive'){
-    content=`<h2>Приёмка коробок</h2>
-      <div style="display:flex;gap:8px;margin-bottom:12px">
-        <input id="receiveBoxInput" class="input" style="margin-bottom:0" placeholder="Код коробки (box…)" autocomplete="off"/>
-        <button class="btn small blue" id="receiveBoxScan" style="flex:0 0 auto">📷 Сканировать</button>
-      </div>
-      <div class="muted small" style="margin-bottom:10px">Отсканируйте коробку из СЦ — откроется приёмка товаров</div>
-      ${!incoming.length?'<div class="empty">Нет коробок в пути</div>':incoming.map(([id,o])=>{
-        const st=statusClass(o.status);
-        return`<div class="order">
-          <div class="order-head">
-            <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
-            <span class="badge ${st}">${statusLabel(o.status)}</span>
-          </div>
-          <div class="muted small">Код: <b>${esc(o.code6||'')}</b> · Коробка: <b>${esc(o.boxCode||'—')}</b></div>
-          <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
-          <div class="row-btns">
-            <button class="btn small blue" data-receive="${id}">📷 Принять коробку</button>
-          </div>
-        </div>`;
-      }).join('')}`;
-  }
-
-  if(state.tab==='issue'){
-    content=`<h2>Выдача клиенту</h2>
-      <div style="display:flex;gap:8px;margin-bottom:12px">
-        <input id="issueQrInput" class="input" style="margin-bottom:0" placeholder="QR клиента или 6-значный код" autocomplete="off"/>
-        <button class="btn small blue" id="issueQrScan" style="flex:0 0 auto">📷 Сканировать</button>
-      </div>
-      <div class="muted small" style="margin-bottom:12px">Отсканируйте QR из приложения клиента (mkt:…) или введите 6 цифр</div>
-      ${state.issue?renderIssueBlock():`<div class="empty">Отсканируйте QR клиента</div>`}`;
-  }
-
-  if(state.tab==='history'){
-    content=`<h2>История</h2>`+(!history.length?'<div class="empty">Нет заказов</div>':history.map(([id,o])=>{
-      const st=statusClass(o.status);
-      const ps=paymentSummary(o);
-      let payBadge='';
-      if(ps.total===0){
-        payBadge=o.paymentStatus==='paid'?'<span class="badge paid">Оплачен</span>':'<span class="badge unpaid">Не оплачен</span>';
-      }else if(ps.all)payBadge='<span class="badge paid">Оплачен</span>';
-      else if(ps.any)payBadge=`<span class="badge pending">Оплачено ${ps.paid}/${ps.total}</span>`;
-      else payBadge='<span class="badge unpaid">Не оплачен</span>';
-      const canReturn=o.status==='issued'||o.status==='partially_returned';
-      return`<div class="order">
-        <div class="order-head">
-          <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
-          <div>${payBadge} <span class="badge ${st}">${statusLabel(o.status)}</span></div>
-        </div>
-        <div class="muted small">Код: <b>${esc(o.code6||'')}</b> · Коробка: ${esc(o.boxCode||'—')}</div>
-        <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
-        <div class="row-btns">
-          ${canReturn?`<button class="btn small warn" data-return="${id}">↩ Возврат</button>`:''}
-        </div>
-      </div>`;
-    }).join(''));
-  }
-
-  document.getElementById('root').innerHTML=`
-    <div class="header">
-      <div class="logo-sm">Курсив <span>Маркет</span></div>
-      <div style="display:flex;align-items:center;gap:8px">
-        <div class="muted small">${esc(state.pvz.name||'')}</div>
-        <button class="btn small ghost" id="btnLogout">Выйти</button>
-      </div>
-    </div>
-    <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}</div>
-    <div class="content">${content}</div>`;
-
-  const lg=document.getElementById('btnLogout');
-  if(lg)lg.onclick=()=>{
-    localStorage.removeItem('mkt_pvz_login');
-    safeUnsub(unsubPvz);safeUnsub(unsubIdx);
-    state.pvzId=null;state.pvz=null;
-    loginRender();
-  };
-
-  const rb=document.getElementById('receiveBoxScan');
-  if(rb)rb.onclick=()=>{
-    openScanner('Сканировать коробку','Наведите камеру на QR коробки или введите код',code=>{
-      processReceiveBox(code.trim());
-      closeScanner();
-    });
-  };
-  const rbi=document.getElementById('receiveBoxInput');
-  if(rbi)rbi.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){e.preventDefault();processReceiveBox(e.target.value.trim());e.target.value='';}
-  });
-
-  const iq=document.getElementById('issueQrScan');
-  if(iq)iq.onclick=()=>{
-    openScanner('Сканировать QR клиента','QR из приложения клиента или 6-значный код',code=>{
-      processIssueCode(code.trim());
-      closeScanner();
-    });
-  };
-  const iqi=document.getElementById('issueQrInput');
-  if(iqi)iqi.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){e.preventDefault();processIssueCode(e.target.value.trim());e.target.value='';}
-  });
-
-  const isu=document.getElementById('issueUnitScan');
-  if(isu)isu.onclick=()=>{
-    openScanner('Сканировать товар','Наведите камеру на QR товара или введите код',code=>{
-      applyIssueScan(code);
-    });
-  };
-  const isui=document.getElementById('issueUnitInput');
-  if(isui)isui.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){e.preventDefault();applyIssueScan(e.target.value);e.target.value='';}
-  });
-}
-
-/* ---------- ПРИЁМКА КОРОБКИ В ПВЗ ---------- */
-async function processReceiveBox(code){
-  if(!code)return;
-  let orderId=null;
-  const idxSnap=await db.ref('boxIndex/'+code).once('value');
-  if(idxSnap.exists()){
-    const oid=idxSnap.val().orderId;
-    const o=state.orders[oid];
-    if(o&&o.pvzId===state.pvzId)orderId=oid;
-  }
-  if(!orderId){
-    for(const[id,o]of Object.entries(state.orders)){
-      if(o.boxCode===code&&o.pvzId===state.pvzId){orderId=id;break;}
-    }
-  }
-  if(!orderId){
-    const hist=await db.ref('boxHistory/'+code).once('value');
-    if(hist.exists()){
-      const ids=Object.keys(hist.val()||{}).reverse();
-      for(const id of ids){
-        const o=state.orders[id];
-        if(o&&o.pvzId===state.pvzId&&(o.status==='transit'||o.status==='sc_pending')){orderId=id;break;}
-      }
-    }
-  }
-  if(!orderId){toast('Заказ для этой коробки не найден в вашем ПВЗ','err');return;}
-  const o=state.orders[orderId];
-  if(o.status==='ready'){toast('Коробка уже принята','err');return;}
-  if(o.status==='issued'||o.status==='returned'||o.status==='partially_returned'){toast('Заказ уже обработан','err');return;}
-  if(o.status!=='transit'){toast('Коробка ещё не отправлена из СЦ (статус: '+statusLabel(o.status)+')','err');return;}
-  openPvzReceive(orderId);
-}
-
-async function openPvzReceive(orderId){
-  const idx=state.orders[orderId];
-  if(!idx)return;
-  const snap=await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
-  const order=snap.val()||{};
-  let cell=order.cell||idx.cell||0;
-  if(!cell)cell=genCell();
-  state.receive={orderId,phone:idx.phone,order,cell};
-  document.getElementById('pvzReceiveInfo').innerHTML=
-    `<b>Заказ ${esc(order.code6||idx.code6||'')}</b> · ${esc(idx.phone)}`;
-  document.getElementById('pvzReceiveCell').textContent='Ячейка: '+cell;
-  document.getElementById('pvzReceiveUnitInput').value='';
-  renderPvzReceive();
-  openModal('pvzReceiveModal');
-  setTimeout(()=>document.getElementById('pvzReceiveUnitInput').focus(),100);
-}
-function renderPvzReceive(){
-  const r=state.receive;
-  if(!r)return;
-  const units=r.order.units||[];
-  const done=units.filter(u=>u&&u.pvzScannedAt).length;
-  const total=units.length;
-  document.getElementById('pvzReceiveProg').style.width=(total?Math.round(done/total*100):0)+'%';
-  document.getElementById('pvzReceiveTarget').innerHTML=
-    `Отсканировано: <b>${done}/${total}</b>`;
-  document.getElementById('pvzReceiveUnits').innerHTML=units.length?units.map(u=>{
-    const ok=u&&u.pvzScannedAt;
-    return`<div class="unit-row">
-      <span>${ok?'✅':'⬜'} ${esc(u.name||'—')}</span>
-      <span class="muted">${esc(u.qr||'—')}</span>
-    </div>`;
-  }).join(''):'<div class="muted small">В заказе нет штук</div>';
-}
-async function savePvzUnits(){
-  const r=state.receive;
-  if(!r)return;
-  await db.ref('users/'+r.phone+'/orders/'+r.orderId+'/units').set(r.order.units||[]);
-}
-async function applyPvzReceiveScan(qr){
-  const r=state.receive;
-  if(!r)return;
-  qr=String(qr||'').trim();
-  if(!qr)return;
-  const units=r.order.units||[];
-  let hit=null;
-  for(let i=0;i<units.length;i++){
-    const u=units[i];
-    if(u&&u.qr===qr&&!u.pvzScannedAt){u.pvzScannedAt=Date.now();hit=u;break;}
-  }
-  if(!hit){toast('Не найдено или уже отсканировано: '+qr,'err');return;}
-  await savePvzUnits();
-  renderPvzReceive();
-  const done=units.filter(u=>u&&u.pvzScannedAt).length;
-  toast(`✅ ${hit.name||'Товар'}: ${done}/${units.length}`,'ok');
-}
-async function finishPvzReceive(){
-  const r=state.receive;
-  if(!r)return;
-  const units=r.order.units||[];
-  const done=units.filter(u=>u&&u.pvzScannedAt).length;
-  if(done<units.length){
-    if(!confirm(`Отсканировано ${done} из ${units.length}. Завершить приёмку?`))return;
-  }
-  const now=Date.now();
-  const updates={};
-  updates['users/'+r.phone+'/orders/'+r.orderId+'/units']=units;
-  updates['users/'+r.phone+'/orders/'+r.orderId+'/cell']=r.cell;
-  updates['users/'+r.phone+'/orders/'+r.orderId+'/status']='ready';
-  updates['users/'+r.phone+'/orders/'+r.orderId+'/pvzReceivedAt']=now;
-  updates['orderIndex/'+r.orderId+'/status']='ready';
-  updates['orderIndex/'+r.orderId+'/cell']=r.cell;
-  if(r.order.code6)updates['codeIndex/'+r.order.code6+'/status']='ready';
-  if(r.order.boxCode)updates['boxIndex/'+r.order.boxCode+'/status']='ready';
-  await db.ref().update(updates);
-  toast('Приёмка завершена. Ячейка: '+r.cell,'ok');
-  closeModal('pvzReceiveModal');
-  state.receive=null;
-}
-
-/* ---------- ВЫДАЧА КЛИЕНТУ ---------- */
-function renderIssueBlock(){
-  const iss=state.issue;
-  if(!iss)return'';
-  const units=iss.order.units||[];
-  const cell=iss.order.cell||iss.idx.cell||'—';
-  const issued=units.filter(u=>u&&u.issuedScannedAt).length;
-  const refused=units.filter(u=>u&&u.refusedAt).length;
-  const total=units.length;
-
-  const ps=paymentSummary(iss.order);
-  let payBadge;
-  if(ps.total===0){
-    payBadge=iss.order.paymentStatus==='paid'
-      ?'<span class="badge paid">Оплачен</span>'
-      :'<span class="badge unpaid">Не оплачен</span>';
-  }else if(ps.all)payBadge='<span class="badge paid">Оплачен</span>';
-  else if(ps.any)payBadge=`<span class="badge pending">Оплачено ${ps.paid}/${ps.total}</span>`;
-  else payBadge='<span class="badge unpaid">Не оплачен</span>';
-
-  const rows=units.map((u,i)=>{
-    const isIssued=u&&u.issuedScannedAt;
-    const isRefused=u&&u.refusedAt;
-    const isPaid=unitIsPaid(iss.order,u);
-    const price=priceOfUnit(iss.order,u);
-    let mark='⬜';
-    if(isIssued)mark='✅';
-    else if(isRefused)mark='❌';
-    let btn='';
-    if(!isIssued){
-      btn=isRefused
-        ?`<button class="btn small ghost" data-unrefuse="${i}">Вернуть</button>`
-        :`<button class="btn small err" data-refuse="${i}">Отказ</button>`;
-    }
-    return`<div class="unit-row">
-      <span>${mark} ${esc(u.name||'—')}
-        <span class="muted">${esc(u.qr||'')}</span>
-        ${isPaid?'<span class="badge paid" style="margin-left:4px">Оплачен</span>':'<span class="badge unpaid" style="margin-left:4px">Не оплачен</span>'}
-        <span class="muted"> · ${fmt(price)}</span>
-      </span>
-      ${btn}
-    </div>`;
-  }).join('');
-
-  return`
-    <div class="cell-big">№ ячейки: ${esc(String(cell))}</div>
-    <div class="muted small" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">
-      <span>Заказ <b>${esc(iss.order.code6||'')}</b> · ${esc(iss.phone)}</span>
-      ${payBadge}
-    </div>
-    <div class="prog"><div style="width:${total?Math.round((issued+refused)/total*100):0}%"></div></div>
-    <div class="muted small" style="margin-bottom:10px">
-      Выдано: <b>${issued}</b> · Отказ: <b>${refused}</b> · Всего: <b>${total}</b>
-    </div>
-    <div style="display:flex;gap:8px;margin-bottom:10px">
-      <input id="issueUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off"/>
-      <button class="btn small blue" id="issueUnitScan" style="flex:0 0 auto">📷 Сканировать</button>
-    </div>
-    <div style="margin-bottom:12px">${rows}</div>
-    <div id="issueReturnReasonBox" style="display:${refused>0?'block':'none'};margin-bottom:10px">
-      <div class="muted small" style="margin-bottom:4px">Причина возврата (для отказанных товаров)</div>
-      <select id="issueReturnReason" class="input" style="margin-bottom:0">
-        <option value="Отказ при получении">Отказ при получении</option>
-        <option value="Не подошёл товар">Не подошёл товар</option>
-        <option value="Брак">Брак</option>
-        <option value="Не соответствует описанию">Не соответствует описанию</option>
-        <option value="Повреждён при доставке">Повреждён при доставке</option>
-        <option value="Иное">Иное</option>
-      </select>
-    </div>
-    <button class="btn ok" id="issueFinish">Завершить выдачу</button>
-    <button class="btn ghost" id="issueCancel" style="margin-top:6px">Отмена</button>
+function renderStats() {
+  const total = orders.length;
+  const ready = orders.filter(o => o.status === 'ready').length;
+  const issued = orders.filter(o => o.status === 'issued').length;
+  const returned = orders.filter(o => o.status === 'returned').length;
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card"><div class="num">${total}</div><div class="lbl">Всего заказов</div></div>
+    <div class="stat-card"><div class="num" style="color:var(--warning)">${ready}</div><div class="lbl">Ожидают выдачи</div></div>
+    <div class="stat-card"><div class="num" style="color:var(--info)">${issued}</div><div class="lbl">Выдано</div></div>
+    <div class="stat-card"><div class="num" style="color:var(--danger)">${returned}</div><div class="lbl">Возвращено</div></div>
   `;
 }
 
-async function processIssueCode(code){
-  if(!code)return;
-  let orderId=null;
-  if(code.startsWith('mkt:'))orderId=code.slice(4);
-  else if(/^\d{6}$/.test(code)){
-    const s=await db.ref('codeIndex/'+code).once('value');
-    if(s.exists())orderId=s.val().orderId;
-  }else if(state.orders[code])orderId=code;
-  if(!orderId){toast('Заказ не найден по коду: '+code,'err');return;}
-  let idx=state.orders[orderId];
-  if(!idx){
-    const s=await db.ref('orderIndex/'+orderId).once('value');
-    if(s.exists())idx=s.val();
+function renderOrders() {
+  renderStats();
+  const list = document.getElementById('ordersList');
+  if (orders.length === 0) {
+    list.innerHTML = `
+      <div class="empty" style="grid-column:1/-1">
+        <div class="big">📭</div>
+        <div>Заказов пока нет</div>
+        <div style="margin-top:8px"><button class="btn btn-primary" onclick="openAddModal()">+ Создать первый заказ</button></div>
+      </div>`;
+    return;
   }
-  if(!idx||idx.pvzId!==state.pvzId){toast('Заказ не относится к вашему ПВЗ','err');return;}
-  if(['issued','returned','partially_returned'].includes(idx.status)){toast('Заказ уже обработан','err');return;}
-  if(idx.status!=='ready'){toast('Заказ ещё не принят в ПВЗ (статус: '+statusLabel(idx.status)+')','err');return;}
-  const snap=await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
-  const order=snap.val()||{};
-  state.issue={orderId,phone:idx.phone,idx,order};
-  render();
+  // сортировка: новые сверху
+  const sorted = [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  list.innerHTML = sorted.map(o => `
+    <div class="order-card">
+      <div class="order-head">
+        <div>
+          <div class="order-number">${esc(o.orderNumber)}</div>
+          <div class="order-phone">${esc(o.clientPhone || '—')}</div>
+        </div>
+        <span class="badge badge-${o.status}">${statusLabel(o.status)}</span>
+      </div>
+      ${o.clientName ? `<div style="font-size:13px;color:var(--muted)">${esc(o.clientName)}</div>` : ''}
+      <div style="font-size:12px;color:var(--muted);margin-top:6px">
+        Создан: ${fmtDate(o.createdAt)}
+        ${o.issuedAt ? `<br>Выдан: ${fmtDate(o.issuedAt)}` : ''}
+        ${o.returnedAt ? `<br>Возвращён: ${fmtDate(o.returnedAt)}` : ''}
+      </div>
+      <div class="order-actions">
+        <button class="btn btn-ghost btn-sm" onclick="showQR('${o.id}')">QR</button>
+        ${o.status === 'ready' ? `<button class="btn btn-primary btn-sm" onclick="issueOrder('${o.id}')">Выдать</button>` : ''}
+        ${o.status === 'issued' ? `<button class="btn btn-success btn-sm" onclick="showQR('${o.id}')">Показать QR клиента</button>` : ''}
+        <button class="btn btn-ghost btn-sm" onclick="deleteOrder('${o.id}')" style="color:var(--danger)">Удалить</button>
+      </div>
+    </div>
+  `).join('');
 }
 
-async function applyIssueScan(qr){
-  const iss=state.issue;
-  if(!iss)return;
-  qr=String(qr||'').trim();
-  if(!qr)return;
-  const units=iss.order.units||[];
-  let hit=null;
-  for(let i=0;i<units.length;i++){
-    const u=units[i];
-    if(u&&u.qr===qr&&!u.issuedScannedAt&&!u.refusedAt){u.issuedScannedAt=Date.now();hit=u;break;}
+/* =========================================================
+   ДЕЙСТВИЯ С ЗАКАЗАМИ
+   ========================================================= */
+function openAddModal() {
+  document.getElementById('fName').value = '';
+  document.getElementById('fPhone').value = '';
+  document.getElementById('fNumber').value = '';
+  document.getElementById('addModal').classList.add('open');
+  setTimeout(() => document.getElementById('fPhone').focus(), 100);
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function addOrder() {
+  const phone = document.getElementById('fPhone').value.trim();
+  if (!phone) { toast('Введите телефон клиента', 'error'); return; }
+  const orderNumber = document.getElementById('fNumber').value.trim() || genOrderNumber();
+  if (orders.some(o => o.orderNumber === orderNumber)) {
+    toast('Заказ с таким номером уже существует', 'error'); return;
   }
-  if(!hit){toast('Не найдено или уже обработано: '+qr,'err');return;}
-  await db.ref('users/'+iss.phone+'/orders/'+iss.orderId+'/units').set(units);
-  render();
-  toast(`✅ ${hit.name||'Товар'} выдан`,'ok');
+  const order = {
+    id: uid(),
+    orderNumber,
+    clientPhone: phone,
+    clientName: document.getElementById('fName').value.trim(),
+    status: 'ready',
+    qrToken: genToken(),
+    createdAt: new Date().toISOString(),
+    issuedAt: null,
+    returnedAt: null,
+  };
+  orders.push(order);
+  saveOrders();
+  closeModal('addModal');
+  renderOrders();
+  toast(`Заказ ${order.orderNumber} создан`, 'success');
 }
 
-function toggleRefuse(index){
-  const iss=state.issue;
-  if(!iss)return;
-  const units=iss.order.units||[];
-  const u=units[index];
-  if(!u||u.issuedScannedAt)return;
-  if(u.refusedAt)delete u.refusedAt;
-  else u.refusedAt=Date.now();
-  db.ref('users/'+iss.phone+'/orders/'+iss.orderId+'/units').set(units).then(render);
+function issueOrder(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  if (o.status !== 'ready') { toast('Заказ уже выдан или возвращён', 'error'); return; }
+  o.status = 'issued';
+  o.issuedAt = new Date().toISOString();
+  saveOrders();
+  renderOrders();
+  beep(true);
+  toast(`Заказ ${o.orderNumber} выдан. Клиент может вернуть по QR.`, 'success');
 }
 
-/* ---- Анимация оплаты ---- */
-function payAnimShow(title, sub){
-  const m=document.getElementById('payAnim');
-  const box=document.getElementById('payBox');
-  box.classList.remove('ok','err');
-  document.getElementById('payIcon').innerHTML='<div class="pay-spinner"></div>';
-  document.getElementById('payTitle').textContent=title||'Ожидайте, оплата товаров';
-  document.getElementById('paySub').textContent=sub||'';
-  document.getElementById('payActions').style.display='none';
-  m.classList.add('show');
-}
-function payAnimResult(ok, title, sub){
-  const box=document.getElementById('payBox');
-  box.classList.remove('ok','err');
-  box.classList.add(ok?'ok':'err');
-  document.getElementById('payIcon').innerHTML=ok?'✅':'❌';
-  document.getElementById('payTitle').textContent=title;
-  document.getElementById('paySub').textContent=sub||'';
-}
-function payAnimHide(){
-  document.getElementById('payAnim').classList.remove('show');
+function deleteOrder(id) {
+  if (!confirm('Удалить заказ? Это действие нельзя отменить.')) return;
+  orders = orders.filter(o => o.id !== id);
+  saveOrders();
+  renderOrders();
+  toast('Заказ удалён');
 }
 
-async function finishIssue(){
-  const iss=state.issue;
-  if(!iss)return;
-  const units=iss.order.units||[];
-  const issuedIdx=[],refusedIdx=[],unprocIdx=[];
-  units.forEach((u,i)=>{
-    if(!u)return;
-    if(u.issuedScannedAt)issuedIdx.push(i);
-    else if(u.refusedAt)refusedIdx.push(i);
-    else unprocIdx.push(i);
+/* =========================================================
+   QR-МОДАЛКА
+   ========================================================= */
+function showQR(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  document.getElementById('qrModalTitle').textContent = 'Заказ ' + o.orderNumber;
+  const body = document.getElementById('qrModalBody');
+  body.innerHTML = `
+    <div style="font-size:13px;color:var(--muted)">
+      Статус: <strong>${statusLabel(o.status)}</strong><br>
+      Телефон: ${esc(o.clientPhone)}
+    </div>
+    <div class="qr-box" id="qrBox"></div>
+    <div class="qr-token">Токен: ${esc(o.qrToken)}</div>
+    <div style="margin-top:14px;font-size:13px;color:var(--muted)">
+      ${o.status === 'issued'
+        ? 'Клиент показывает этот QR-код сотруднику ПВЗ для оформления возврата.'
+        : o.status === 'ready'
+          ? 'Сначала выдайте заказ — тогда QR станет активным для возврата.'
+          : 'Возврат уже оформлен.'}
+    </div>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" onclick="copyText('${esc(o.qrToken)}')">Копировать токен</button>
+      <button class="btn btn-primary" onclick="closeModal('qrModal')">Закрыть</button>
+    </div>
+  `;
+  document.getElementById('qrModal').classList.add('open');
+
+  // генерируем QR
+  setTimeout(() => {
+    const box = document.getElementById('qrBox');
+    if (!box || typeof QRCode === 'undefined') return;
+    box.innerHTML = '';
+    new QRCode(box, {
+      text: o.qrToken,
+      width: 240,
+      height: 240,
+      colorDark: '#1a2233',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H,
+    });
+  }, 50);
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast('Скопировано', 'success'))
+    .catch(() => toast('Не удалось скопировать', 'error'));
+}
+
+/* =========================================================
+   СКАНИРОВАНИЕ QR
+   ========================================================= */
+let html5QrCode = null;
+let scanning = false;
+
+function setScanStatus(msg, type = 'hint') {
+  const el = document.getElementById('scanStatus');
+  el.className = 'scan-status ' + type;
+  el.innerHTML = msg;
+}
+
+function startScan() {
+  if (scanning) return;
+  if (typeof Html5Qrcode === 'undefined') {
+    setScanStatus('Библиотека сканера ещё загружается. Подождите пару секунд.', 'info');
+    return;
+  }
+  const readerEl = document.getElementById('reader');
+  readerEl.innerHTML = '';
+  html5QrCode = new Html5Qrcode('reader');
+  setScanStatus('Запуск камеры…', 'info');
+
+  html5QrCode.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 250, height: 250 } },
+    (decodedText) => {
+      // успешное сканирование
+      stopScan();
+      processQRToken(decodedText);
+    },
+    () => { /* игнорируем промежуточные ошибки */ }
+  ).then(() => {
+    scanning = true;
+    setScanStatus('Наведите камеру на QR-код клиента…', 'info');
+  }).catch(err => {
+    setScanStatus('Не удалось запустить камеру: ' + err, 'error');
   });
+}
 
-  if(unprocIdx.length){
-    toast('Обработайте все товары: осталось '+unprocIdx.length+' шт. (выдайте сканированием или отметьте «Отказ»)','err');
+function stopScan() {
+  if (html5QrCode && scanning) {
+    html5QrCode.stop().then(() => {
+      scanning = false;
+      html5QrCode.clear();
+      html5QrCode = null;
+    }).catch(() => {
+      scanning = false;
+      html5QrCode = null;
+    });
+  }
+}
+
+function processManualToken() {
+  const token = document.getElementById('manualToken').value.trim();
+  if (!token) { toast('Введите токен', 'error'); return; }
+  processQRToken(token);
+  document.getElementById('manualToken').value = '';
+}
+
+function processQRToken(token) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) {
+    setScanStatus('❌ Пустой QR-код', 'error');
+    beep(false);
     return;
   }
 
-  let returnReason='';
-  if(refusedIdx.length){
-    const sel=document.getElementById('issueReturnReason');
-    returnReason=(sel&&sel.value)||'Отказ при получении';
-  }
+  // ищем выданный заказ с таким токеном
+  const order = orders.find(o => o.qrToken === cleanToken && o.status === 'issued');
 
-  const unpaidIssued=issuedIdx.filter(i=>!unitIsPaid(iss.order,units[i]));
-  const paidRefused=refusedIdx.filter(i=>unitIsPaid(iss.order,units[i]));
-
-  // 1) Возврат денег за оплаченные отказанные штуки
-  let refundSum=0;
-  for(const i of paidRefused)refundSum+=priceOfUnit(iss.order,units[i]);
-  if(refundSum>0){
-    try{
-      await db.ref('users/'+iss.phone+'/wallet').transaction(w=>(Number(w)||0)+refundSum);
-    }catch(e){console.warn(e);}
-  }
-
-  // 2) Списание за неоплаченные выданные штуки
-  let needSum=0;
-  for(const i of unpaidIssued)needSum+=priceOfUnit(iss.order,units[i]);
-
-  let paidBy=null;
-  if(needSum>0){
-    payAnimShow('Ожидайте, оплата товаров','Сумма: '+fmt(needSum));
-    await new Promise(r=>setTimeout(r,1200));
-
-    const walletRef=db.ref('users/'+iss.phone+'/wallet');
-    let ok=false,failReason='';
-    try{
-      let reason='';
-      const res=await walletRef.transaction(w=>{
-        const cur=(w===null)?0:Number(w);
-        if(cur<needSum){
-          reason='Недостаточно средств на кошельке (нужно '+fmt(needSum)+', есть '+fmt(cur)+')';
-          return cur;
-        }
-        reason='';
-        return cur-needSum;
-      });
-      if(res.committed && !reason){
-        ok=true;
-      }else{
-        failReason=reason||'Не удалось списать средства';
-      }
-    }catch(e){failReason=e.message||'Ошибка'}
-
-    if(ok){
-      payAnimResult(true,'Удачно','Оплачено: '+fmt(needSum));
-      await new Promise(r=>setTimeout(r,1200));
-      paidBy='wallet';
-      payAnimHide();
-    }else{
-      payAnimResult(false,'Не удалось списать деньги',failReason);
-      const choice=await new Promise(resolve=>{
-        document.getElementById('payActions').style.display='block';
-        const cashBtn=document.getElementById('payCashBtn');
-        const cancelBtn=document.getElementById('payCancelBtn');
-        const cleanup=()=>{cashBtn.onclick=null;cancelBtn.onclick=null;};
-        cashBtn.onclick=()=>{cleanup();resolve('cash');};
-        cancelBtn.onclick=()=>{cleanup();resolve('cancel');};
-      });
-      if(choice==='cancel'){payAnimHide();return;}
-      paidBy='cash';
-      payAnimHide();
+  if (!order) {
+    // уточняем причину
+    const anyOrder = orders.find(o => o.qrToken === cleanToken);
+    let reason = 'Заказ с таким QR-токеном не найден.';
+    if (anyOrder) {
+      if (anyOrder.status === 'ready') reason = `Заказ ${anyOrder.orderNumber} ещё не выдан. Возврат невозможен.`;
+      else if (anyOrder.status === 'returned') reason = `Заказ ${anyOrder.orderNumber} уже возвращён.`;
     }
+    setScanStatus('❌ ' + reason, 'error');
+    beep(false);
+    logScan({ ok: false, message: reason, orderNumber: anyOrder ? anyOrder.orderNumber : '—', token: cleanToken });
+    return;
   }
 
-  await finalizeIssue(iss,units,issuedIdx,refusedIdx,unpaidIssued,paidBy,refundSum,returnReason);
+  // оформляем возврат
+  order.status = 'returned';
+  order.returnedAt = new Date().toISOString();
+  saveOrders();
+  renderOrders();
+
+  const message = `Возврат оформлен: заказ ${order.orderNumber}`;
+  setScanStatus(`✅ ${message}<br><small>Клиент: ${esc(order.clientPhone)}</small>`, 'success');
+  beep(true);
+  toast(message, 'success');
+  logScan({ ok: true, message, orderNumber: order.orderNumber, token: cleanToken });
 }
 
-async function finalizeIssue(iss,units,issuedIdx,refusedIdx,unpaidIssued,paidBy,refundSum,returnReason){
-  const now=Date.now();
-  if(paidBy){
-    for(const i of unpaidIssued){
-      units[i].paidAt=now;
-      units[i].paidBy=paidBy;
-    }
-  }
-
-  const ps=paymentSummary({...iss.order,units});
-  let payStatus;
-  if(ps.all)payStatus='paid';
-  else if(ps.any)payStatus='partial';
-  else payStatus='unpaid';
-
-  let newStatus;
-  if(refusedIdx.length===units.length)newStatus='returned';
-  else if(refusedIdx.length>0)newStatus='partially_returned';
-  else newStatus='issued';
-
-  const updates={};
-  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/units']=units;
-  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/status']=newStatus;
-  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/paymentStatus']=payStatus;
-  updates['orderIndex/'+iss.orderId+'/status']=newStatus;
-  updates['orderIndex/'+iss.orderId+'/paymentStatus']=payStatus;
-  if(iss.order.code6){
-    updates['codeIndex/'+iss.order.code6+'/status']=newStatus;
-    updates['codeIndex/'+iss.order.code6+'/paymentStatus']=payStatus;
-  }
-  if(iss.order.boxCode){
-    updates['boxIndex/'+iss.order.boxCode+'/status']=newStatus;
-  }
-  if(issuedIdx.length)updates['users/'+iss.phone+'/orders/'+iss.orderId+'/issuedAt']=now;
-
-  if(refusedIdx.length){
-    const productIds=Array.from(new Set(refusedIdx.map(i=>units[i]&&units[i].productId).filter(Boolean)));
-    updates['users/'+iss.phone+'/orders/'+iss.orderId+'/return']={
-      reason:returnReason||'Отказ при получении',
-      items:productIds,
-      units:refusedIdx,
-      status:'done',
-      doneAt:now,
-      ts:now,
-      refund:refundSum||0,
-      source:'pvz_issue_refuse'
-    };
-    updates['orderIndex/'+iss.orderId+'/returnRequested']=true;
-  }
-
-  await db.ref().update(updates);
-  if(refusedIdx.length){
-    toast('Выдача завершена. Возврат: '+fmt(refundSum||0),'ok');
-  }else{
-    toast('Заказ выдан'+(paidBy==='cash'?' (наличные)':''),'ok');
-  }
-  payAnimHide();
-  state.issue=null;
-  render();
-}
-
-/* ---------- РУЧНОЙ ВОЗВРАТ ИЗ ИСТОРИИ ---------- */
-async function openReturn(orderId){
-  const o=state.orders[orderId];
-  if(!o)return;
-  const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
-  const order=oSnap.val()||{};
-  const units=order.units||[];
-  const ret=order.return||null;
-  const returnedUnits=(ret&&Array.isArray(ret.units))?ret.units:[];
-  const body=document.getElementById('returnModalBody');
-  if(!units.length){
-    body.innerHTML=`<div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
-      <div class="muted small">В заказе нет штук</div>`;
-    openModal('returnModal');return;
-  }
-  const listHtml=units.map((u,i)=>{
-    const done=returnedUnits.includes(i);
-    return`<label class="check-row">
-      <input type="checkbox" data-ret-unit="${i}" ${done?'checked':''} ${done?'disabled':''}/>
-      <span style="flex:1;font-size:13px">${esc(u.name||'Товар')}</span>
-      <span class="muted small">${esc(u.qr||'')}</span>
-    </label>`;
-  }).join('');
-  body.innerHTML=`
-    <div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
-    <p class="muted small" style="margin:0 0 10px">Отметьте товары, которые возвращает клиент</p>
-    <div id="returnUnitsBox">${listHtml}</div>
-    <h3 style="margin-top:14px;font-size:15px;color:var(--muted)">Причина</h3>
-    <select id="returnReason" class="input">
-      <option value="">Выберите причину…</option>
-      <option value="Брак">Брак</option>
-      <option value="Не подошёл товар">Не подошёл товар</option>
-      <option value="Не соответствует описанию">Не соответствует описанию</option>
-      <option value="Повреждён при доставке">Повреждён при доставке</option>
-      <option value="Иное">Иное</option>
-    </select>
-    <button class="btn ok" id="btnReturnConfirm">Подтвердить возврат</button>
-  `;
-  if(ret&&ret.reason){
-    const sel=document.getElementById('returnReason');
-    if([...sel.options].some(opt=>opt.value===ret.reason))sel.value=ret.reason;
-  }
-  document.getElementById('btnReturnConfirm').onclick=async()=>{
-    const selected=Array.from(body.querySelectorAll('[data-ret-unit]:checked'))
-      .filter(c=>!c.disabled).map(c=>Number(c.dataset.retUnit));
-    const allSelected=Array.from(new Set([...returnedUnits,...selected]));
-    if(!allSelected.length){toast('Выберите хотя бы один товар','err');return;}
-    const reason=document.getElementById('returnReason').value||(ret&&ret.reason)||'Возврат в ПВЗ';
-    const productIds=Array.from(new Set(allSelected.map(i=>units[i]&&units[i].productId).filter(Boolean)));
-    const full=allSelected.length>=units.length;
-    const newStatus=full?'returned':'partially_returned';
-
-    let refundSum=0;
-    for(const i of allSelected){
-      const u=units[i];
-      if(u&&unitIsPaid(order,u))refundSum+=priceOfUnit(order,u);
-    }
-    if(refundSum>0){
-      try{await db.ref('users/'+o.phone+'/wallet').transaction(w=>(Number(w)||0)+refundSum);}catch(e){}
-    }
-
-    const updates={};
-    updates['users/'+o.phone+'/orders/'+orderId+'/return']={
-      reason,items:productIds,units:allSelected,status:'done',doneAt:Date.now(),ts:(ret&&ret.ts)||Date.now(),refund:refundSum||0
-    };
-    updates['users/'+o.phone+'/orders/'+orderId+'/status']=newStatus;
-    updates['orderIndex/'+orderId+'/status']=newStatus;
-    if(o.code6)updates['codeIndex/'+o.code6+'/status']=newStatus;
-    if(o.boxCode)updates['boxIndex/'+o.boxCode+'/status']=newStatus;
-    await db.ref().update(updates);
-    toast('Возврат оформлен'+(refundSum>0?' · возврат '+fmt(refundSum):''),'ok');
-    closeModal('returnModal');
-  };
-  openModal('returnModal');
-}
-
-/* ---------- ОБРАБОТЧИКИ ---------- */
-document.getElementById('pvzReceiveUnitScan').onclick=()=>{
-  openScanner('Сканировать товар','Наведите камеру на QR товара или введите код',code=>{
-    applyPvzReceiveScan(code);
+/* =========================================================
+   ЛОГ СКАНИРОВАНИЙ
+   ========================================================= */
+function logScan(entry) {
+  scanLog.unshift({
+    time: new Date().toISOString(),
+    ...entry,
   });
-};
-document.getElementById('pvzReceiveUnitInput').addEventListener('keydown',e=>{
-  if(e.key==='Enter'){e.preventDefault();applyPvzReceiveScan(e.target.value);e.target.value='';}
-});
-document.getElementById('pvzReceiveFinish').onclick=finishPvzReceive;
+  saveScanLog();
+  renderScanLog();
+}
 
-document.addEventListener('click',async(e)=>{
-  const cl=e.target.closest('[data-close]');
-  if(cl){closeModal(cl.dataset.close);return;}
-  const tab=e.target.closest('[data-tab]');
-  if(tab){state.tab=tab.dataset.tab;render();return;}
-  const rv=e.target.closest('[data-receive]');
-  if(rv){openPvzReceive(rv.dataset.receive);return;}
-  const rt=e.target.closest('[data-return]');
-  if(rt){openReturn(rt.dataset.return);return;}
-  const rf=e.target.closest('[data-refuse]');
-  if(rf){toggleRefuse(Number(rf.dataset.refuse));return;}
-  const urf=e.target.closest('[data-unrefuse]');
-  if(urf){toggleRefuse(Number(urf.dataset.unrefuse));return;}
-  if(e.target.id==='issueFinish'){finishIssue();return;}
-  if(e.target.id==='issueCancel'){state.issue=null;render();return;}
-});
+function renderScanLog() {
+  const el = document.getElementById('scanLog');
+  if (scanLog.length === 0) {
+    el.innerHTML = `<div style="padding:16px;color:var(--muted);font-size:14px">Пока нет операций</div>`;
+    return;
+  }
+  el.innerHTML = scanLog.slice(0, 10).map(e => `
+    <div class="history-item">
+      <div class="history-info">
+        <strong style="color:${e.ok ? 'var(--success)' : 'var(--danger)'}">
+          ${e.ok ? '✅' : '❌'} ${esc(e.message)}
+        </strong>
+        <small>Токен: ${esc(e.token)}</small>
+      </div>
+      <div class="history-time">${fmtDate(e.time)}</div>
+    </div>
+  `).join('');
+}
 
-/* ---------- BOOT ---------- */
-(function boot(){
-  const saved=localStorage.getItem('mkt_pvz_login');
-  if(saved){
-    db.ref('pvzLogins/'+saved).once('value').then(s=>{
-      if(s.exists()){state.pvzId=s.val().pvzId;initPvz();}
-      else loginRender();
-    });
-  }else loginRender();
-})();
+/* =========================================================
+   ИСТОРИЯ ВОЗВРАТОВ
+   ========================================================= */
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  const returned = orders
+    .filter(o => o.status === 'returned')
+    .sort((a, b) => new Date(b.returnedAt) - new Date(a.returnedAt));
+
+  if (returned.length === 0) {
+    el.innerHTML = `<div style="padding:40px;text-align:center;color:var(--muted)">
+      <div style="font-size:36px">📋</div>
+      <div style="margin-top:8px">Возвратов ещё не было</div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = returned.map(o => `
+    <div class="history-item">
+      <div class="history-info">
+        <strong>${esc(o.orderNumber)}</strong>
+        <small>${esc(o.clientName || 'Без имени')} · ${esc(o.clientPhone)}</small>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:13px">Возвращён</div>
+        <div class="history-time">${fmtDate(o.returnedAt)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function clearHistory() {
+  if (!confirm('Очистить историю возвратов? Сами заказы останутся, но их статус «возвращён» не изменится.')) return;
+  scanLog = [];
+  saveScanLog();
+  renderScanLog();
+  toast('История сканирований очищена');
+}
+
+/* =========================================================
+   ЭКСПОРТ / ИМПОРТ / ОЧИСТКА
+   ========================================================= */
+function exportData() {
+  const blob = new Blob([JSON.stringify({ orders, scanLog }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `pvz-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Файл сохранён', 'success');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data.orders)) throw new Error('Неверный формат');
+      if (!confirm(`Импортировать ${data.orders.length} заказов? Текущие данные будут заменены.`)) return;
+      orders = data.orders;
+      scanLog = data.scanLog || [];
+      saveOrders(); saveScanLog();
+      renderOrders(); renderScanLog(); renderHistory();
+      toast('Импорт выполнен', 'success');
+    } catch (err) {
+      toast('Ошибка импорта: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function clearDemo() {
+  if (!confirm('Удалить ВСЕ заказы и историю? Действие необратимо.')) return;
+  orders = [];
+  scanLog = [];
+  saveOrders(); saveScanLog();
+  renderOrders(); renderScanLog(); renderHistory();
+  toast('Все данные удалены');
+}
+
+/* =========================================================
+   ИНИЦИАЛИЗАЦИЯ
+   ========================================================= */
+renderOrders();
+renderScanLog();
+renderHistory();
+
+// Демо-данные при первом запуске
+if (orders.length === 0 && !localStorage.getItem('pvz_demo_shown')) {
+  localStorage.setItem('pvz_demo_shown', '1');
+  setTimeout(() => {
+    if (orders.length === 0 && confirm('Создать демо-заказы для быстрого старта?')) {
+      const demos = [
+        { orderNumber: 'PVZ-2024-0001', clientName: 'Иван Иванов', clientPhone: '+7 999 111-11-11', status: 'ready' },
+        { orderNumber: 'PVZ-2024-0002', clientName: 'Мария Петрова', clientPhone: '+7 999 222-22-22', status: 'issued' },
+        { orderNumber: 'PVZ-2024-0003', clientName: 'Олег Сидоров', clientPhone: '+7 999 333-33-33', status: 'returned' },
+      ];
+      demos.forEach(d => {
+        const o = {
+          id: uid(),
+          orderNumber: d.orderNumber,
+          clientPhone: d.clientPhone,
+          clientName: d.clientName,
+          status: d.status,
+          qrToken: genToken(),
+          createdAt: new Date(Date.now() - Math.random() * 86400000 * 3).toISOString(),
+          issuedAt: d.status !== 'ready' ? new Date(Date.now() - Math.random() * 86400000).toISOString() : null,
+          returnedAt: d.status === 'returned' ? new Date(Date.now() - Math.random() * 3600000).toISOString() : null,
+        };
+        orders.push(o);
+      });
+      saveOrders();
+      renderOrders();
+      renderHistory();
+      toast('Демо-данные созданы', 'success');
+    }
+  }, 500);
+}
 </script>
 </body>
 </html>
