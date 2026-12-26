@@ -1,0 +1,13 @@
+{
+  "background_color": "#1bcf73",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "Курсив_Маркет",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Курсив_Маркет",
+  "start_url": "/",
+  "theme_color": "#2f5dff",
+  "id": "Курсив_Маркет",
+  "description": "Приложение создано для самого автора"
+}
