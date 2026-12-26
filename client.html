@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>Клиент — SC PWA</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="common.js"></script>
+</head>
+<body data-role="client">
+  <header class="topbar">
+    <div class="left">
+      <span class="badge" id="role-badge">Клиент</span>
+    </div>
+    <div class="right">
+      <span id="net-status" class="net online">● online</span>
+      <a class="nav-link" href="index.html">← Назад</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Отследить заказ</h2>
+    <div class="form-row">
+      <input id="track-input" placeholder="Введите номер заказа (ORD-001)" />
+      <button class="btn btn-primary" id="btn-track">Найти</button>
+    </div>
+    <div id="order-result"></div>
+
+    <h2 style="margin-top:24px;">Чат с поддержкой</h2>
+    <div id="chat-messages" class="chat-messages"></div>
+    <div class="chat-input-row">
+      <input id="chat-input" placeholder="Опишите проблему..." />
+      <button class="btn btn-primary" id="btn-send">Отправить</button>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    setRole('client');
+
+    /* ---- Поиск заказа ---- */
+    function renderOrder(orderId) {
+      const box = document.getElementById('order-result');
+      if (!orderId) { box.innerHTML = ''; return; }
+      const orders = getOrders();
+      const order = orders.find(o => o.orderId.toLowerCase() === orderId.toLowerCase());
+      if (!order) {
+        box.innerHTML = '<p class="muted">Заказ не найден.</p>';
+        return;
+      }
+      const boxes = getBoxes();
+      const bx = boxes.find(b => b.boxId === order.boxId);
+      box.innerHTML = `
+        <div class="card">
+          <div class="card-row">
+            <div>
+              <div class="card-title">${esc(order.orderId)}</div>
+              <div class="card-sub">Коробка: ${esc(bx?.label || order.boxId)}</div>
+            </div>
+            <span class="status status-${order.status}">${order.status}</span>
+          </div>
+          <div class="card-sub" style="margin-top:8px;">
+            Клиент: ${esc(order.client)} · Сканов: ${bx?.scanCount || 0}
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById('btn-track').onclick = () => {
+      renderOrder(document.getElementById('track-input').value.trim());
+    };
+    document.getElementById('track-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('btn-track').click();
+    });
+
+    /* ---- Чат ---- */
+    function renderChat() {
+      const box = document.getElementById('chat-messages');
+      const chat = getChat();
+      if (!chat.length) {
+        box.innerHTML = '<p class="muted">Напишите сообщение в поддержку.</p>';
+        return;
+      }
+      box.innerHTML = chat.map(m => {
+        const mine = m.from === 'client';
+        const time = new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+        return `<div class="msg ${mine ? 'me' : 'them'}">
+          ${esc(m.text)}
+          <div class="msg-meta">${esc(m.from)} · ${time}</div>
+        </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function send() {
+      const inp = document.getElementById('chat-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      addChatMessage({ from: 'client', text });
+      inp.value = '';
+      renderChat();
+    }
+    document.getElementById('btn-send').onclick = send;
+    document.getElementById('chat-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') send();
+    });
+
+    renderChat();
+    subscribe(msg => { if (msg.type === 'chat') renderChat(); });
+  </script>
+</body>
+</html>
