@@ -106,4 +106,179 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 db.goOnline();
 
-const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m,t){const e=document.createElement('div');e.className='toast '+(t||'');e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2800);}
+function openModal(id){document.getElementById(id).classList.add('show');}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+function safeUnsub(fn){if(fn){try{fn();}catch(e){console.warn(e);}}}
+
+const state={login:null,name:'',threads:{},activePhone:null,messages:{},quick:{},tab:'threads'};
+let unsubThreads=null,unsubMsgs=null,unsubQuick=null;
+
+function loginRender(){
+  document.getElementById('root').innerHTML=`
+    <div class="login-wrap"><div class="panel">
+      <div class="brand"><div class="logo">П</div><h1>Поддержка</h1></div>
+      <h2>Вход</h2>
+      <input id="loginInput" class="input" placeholder="Логин" autocomplete="off"/>
+      <input id="passInput" class="input" type="password" placeholder="Пароль"/>
+      <div class="err" id="err"></div>
+      <button class="btn" id="btnLogin">Войти</button>
+    </div></div>`;
+  document.getElementById('btnLogin').onclick=doLogin;
+  document.getElementById('passInput').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+}
+async function doLogin(){
+  const login=document.getElementById('loginInput').value.trim().toLowerCase();
+  const pass=document.getElementById('passInput').value.trim();
+  const err=document.getElementById('err');
+  if(!login||!pass){err.textContent='Заполните поля';return;}
+  const s=await db.ref('supportAccounts/'+login).once('value');
+  if(!s.exists()||s.val().password!==pass){err.textContent='Неверный логин или пароль';return;}
+  localStorage.setItem('mkt_sup_login',login);
+  state.login=login;
+  state.name=s.val().name||login;
+  initSupport();
+}
+function initSupport(){
+  safeUnsub(unsubThreads);safeUnsub(unsubQuick);
+  const tRef=db.ref('supportThreads');
+  const tCb=s=>{state.threads=s.val()||{};render();};
+  tRef.on('value',tCb);unsubThreads=()=>tRef.off('value',tCb);
+  const qRef=db.ref('quickReplies');
+  const qCb=s=>{state.quick=s.val()||{};renderQuickBar();};
+  qRef.on('value',qCb);unsubQuick=()=>qRef.off('value',qCb);
+}
+function openThread(phone){
+  safeUnsub(unsubMsgs);
+  state.activePhone=phone;
+  const mRef=db.ref('supportMessages/'+phone);
+  const mCb=s=>{state.messages=s.val()||{};render();};
+  mRef.on('value',mCb);unsubMsgs=()=>mRef.off('value',mCb);
+}
+function render(){
+  if(!state.login){loginRender();return;}
+  const threads=Object.entries(state.threads).sort(([,a],[,b])=>b.lastTs-a.lastTs);
+  const activeThread=state.activePhone?state.threads[state.activePhone]:null;
+  let content='';
+  if(state.tab==='threads'){
+    content=!threads.length?'<div class="empty">Обращений нет</div>':threads.map(([phone,t])=>`
+      <div class="order" data-thread="${esc(phone)}">
+        <div class="order-head">
+          <b>${esc(t.name||phone)}</b>
+          <span class="muted small">${new Date(t.lastTs).toLocaleString('ru-RU')}</span>
+        </div>
+        <div class="muted small">${esc(t.lastMessage||'')}</div>
+        ${t.status==='open'?'<span class="badge pending">Открыт</span>':''}
+      </div>`).join('');
+  }else{
+    const msgs=Object.entries(state.messages).map(([id,m])=>({id,...m})).sort((a,b)=>a.ts-b.ts);
+    content=`<h2>${esc(activeThread?(activeThread.name||state.activePhone):'Выберите чат')}</h2>
+      <div class="chat-wrap">
+        <div class="chat-msgs" id="chatMsgs">
+          ${msgs.length?msgs.map(m=>`
+            <div class="msg ${m.from==='support'?'out':'in'}">
+              ${esc(m.text)}
+              <span class="msg-time">${new Date(m.ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>
+            </div>`).join(''):'<div class="empty">Нет сообщений</div>'}
+        </div>
+        <div class="chat-input">
+          <input id="replyInput" class="input" placeholder="Ответ..." style="margin-bottom:0"/>
+          <button class="btn" id="btnSend" style="width:auto">➤</button>
+        </div>
+        <div id="quickBar" class="qr-bar"></div>
+      </div>`;
+  }
+  document.getElementById('root').innerHTML=`
+    <div class="header">
+      <div class="logo-sm">Курсив <span>Маркет</span></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="muted small">${esc(state.name)}</div>
+        <button class="btn small ghost" id="btnLogout">Выйти</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab ${state.tab==='threads'?'active':''}" data-tab="threads">Обращения (${threads.length})</button>
+      <button class="tab ${state.tab==='chat'?'active':''}" data-tab="chat" ${!state.activePhone?'disabled':''}>Диалог</button>
+    </div>
+    <div class="content">${content}</div>`;
+  const $=id=>document.getElementById(id);
+  if($('btnLogout'))$('btnLogout').onclick=()=>{
+    localStorage.removeItem('mkt_sup_login');
+    safeUnsub(unsubThreads);safeUnsub(unsubMsgs);safeUnsub(unsubQuick);
+    state.login=null;loginRender();
+  };
+  if($('btnSend'))$('btnSend').onclick=sendReply;
+  if($('replyInput'))$('replyInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendReply();});
+  renderQuickBar();
+  const cm=$('chatMsgs');if(cm)cm.scrollTop=cm.scrollHeight;
+}
+async function sendReply(){
+  const inp=document.getElementById('replyInput');
+  const text=inp.value.trim();
+  if(!text||!state.activePhone)return;
+  inp.value='';
+  const ref=db.ref('supportMessages/'+state.activePhone).push();
+  await ref.set({from:'support',text,ts:Date.now(),name:state.name});
+  await db.ref('supportThreads/'+state.activePhone).update({
+    lastMessage:text,lastTs:Date.now(),status:'open'
+  });
+}
+function renderQuickBar(){
+  const bar=document.getElementById('quickBar');
+  if(!bar)return;
+  const list=Object.entries(state.quick).map(([id,q])=>({id,...q})).sort((a,b)=>(a.order||0)-(b.order||0));
+  bar.innerHTML=list.map(q=>`<button class="qr-btn" data-qr="${esc(q.id)}" title="${esc(q.text)}">${esc(q.label)}</button>`).join('')
+    +`<button class="qr-btn qr-add" data-qr-add="1">＋ Шаблоны</button>`;
+}
+function openQuickManager(){
+  const list=Object.entries(state.quick).map(([id,q])=>({id,...q}));
+  document.getElementById('quickModalList').innerHTML=list.length?list.map(q=>`
+    <div class="qr-item">
+      <div><b>${esc(q.label)}</b><div class="muted small">${esc(q.text)}</div></div>
+      <button class="btn err small" data-delqr="${esc(q.id)}">✕</button>
+    </div>`).join(''):'<div class="muted small">Шаблонов нет</div>';
+  document.querySelectorAll('[data-delqr]').forEach(b=>b.onclick=async()=>{
+    await db.ref('quickReplies/'+b.dataset.delqr).remove();
+    openQuickManager();
+  });
+  openModal('quickModal');
+}
+document.getElementById('qrSave').onclick=async()=>{
+  const label=document.getElementById('qrLabel').value.trim();
+  const text=document.getElementById('qrText').value.trim();
+  if(!label||!text){toast('Заполните оба поля','err');return;}
+  await db.ref('quickReplies').push({label,text,order:Date.now()});
+  document.getElementById('qrLabel').value='';
+  document.getElementById('qrText').value='';
+  openQuickManager();
+  toast('Шаблон добавлен','ok');
+};
+document.addEventListener('click',async(e)=>{
+  const cl=e.target.closest('[data-close]');
+  if(cl){closeModal(cl.dataset.close);return;}
+  const tab=e.target.closest('[data-tab]');
+  if(tab&&!tab.disabled){state.tab=tab.dataset.tab;render();return;}
+  const th=e.target.closest('[data-thread]');
+  if(th){openThread(th.dataset.thread);state.tab='chat';return;}
+  const qb=e.target.closest('[data-qr]');
+  if(qb){
+    const q=state.quick[qb.dataset.qr];
+    const inp=document.getElementById('replyInput');
+    if(q&&inp){inp.value=q.text;inp.focus();}
+    return;
+  }
+  if(e.target.closest('[data-qr-add]')){openQuickManager();return;}
+});
+(function boot(){
+  const saved=localStorage.getItem('mkt_sup_login');
+  if(saved){
+    db.ref('supportAccounts/'+saved).once('value').then(s=>{
+      if(s.exists()){state.login=saved;state.name=s.val().name||saved;initSupport();}
+      else loginRender();
+    });
+  }else loginRender();
+})();
+</script>
+</body>
+</html>
