@@ -1,0 +1,32 @@
+{
+  "name": "Курсив Маркет — СЦ",
+  "short_name": "Курсив СЦ",
+  "description": "Приложение сервисного центра Курсив Маркет",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fa",
+  "theme_color": "#e74c3c",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "icons/icon-sc-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-sc-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-sc-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
