@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>Поддержка — SC PWA</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="common.js"></script>
+</head>
+<body data-role="podderzka">
+  <header class="topbar">
+    <div class="left">
+      <span class="badge" id="role-badge">Поддержка</span>
+    </div>
+    <div class="right">
+      <span id="net-status" class="net online">● online</span>
+      <a class="nav-link" href="index.html">← Назад</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Диалог</h2>
+    <div id="chat-messages" class="chat-messages"></div>
+    <div class="chat-input-row">
+      <input id="chat-input" placeholder="Ответ..." />
+      <button class="btn btn-primary" id="btn-send">Отправить</button>
+    </div>
+
+    <div class="quick-label">⚡ Быстрые ответы:</div>
+    <div id="quick-bar" class="quick-bar"></div>
+
+    <h2 style="margin-top:24px;">Управление шаблонами</h2>
+    <div id="qr-manager"></div>
+    <div class="form-row" style="margin-top:12px;">
+      <input id="qr-label" placeholder="Короткое название" />
+      <input id="qr-text" placeholder="Текст ответа" />
+      <button class="btn btn-primary" id="btn-add-qr">+</button>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    setRole('podderzka');
+
+    /* ---- Чат ---- */
+    function renderChat() {
+      const box = document.getElementById('chat-messages');
+      const chat = getChat();
+      if (!chat.length) {
+        box.innerHTML = '<p class="muted">Сообщений пока нет.</p>';
+        return;
+      }
+      box.innerHTML = chat.map(m => {
+        const mine = m.from === 'podderzka';
+        const time = new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+        return `<div class="msg ${mine ? 'me' : 'them'}">
+          ${esc(m.text)}
+          <div class="msg-meta">${esc(m.from)} · ${time}</div>
+        </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function send() {
+      const inp = document.getElementById('chat-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      addChatMessage({ from: 'podderzka', text });
+      inp.value = '';
+      renderChat();
+    }
+    document.getElementById('btn-send').onclick = send;
+    document.getElementById('chat-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') send();
+    });
+
+    /* ---- Быстрые ответы (кнопки) ---- */
+    function renderQuickBar() {
+      const bar = document.getElementById('quick-bar');
+      const qrs = getQuickReplies();
+      bar.innerHTML = qrs.map(q =>
+        `<button class="quick-btn" data-id="${esc(q.id)}">${esc(q.label)}</button>`
+      ).join('');
+
+      bar.querySelectorAll('.quick-btn').forEach(btn => {
+        btn.onclick = () => {
+          const q = qrs.find(x => x.id === btn.dataset.id);
+          if (!q) return;
+          document.getElementById('chat-input').value = q.text;
+          document.getElementById('chat-input').focus();
+        };
+      });
+    }
+
+    /* ---- Менеджер шаблонов ---- */
+    function renderManager() {
+      const mgr = document.getElementById('qr-manager');
+      const qrs = getQuickReplies();
+      if (!qrs.length) {
+        mgr.innerHTML = '<p class="muted">Шаблонов нет.</p>';
+        return;
+      }
+      mgr.innerHTML = qrs.map(q => `
+        <div class="box-row">
+          <div class="box-top">
+            <span class="box-name">${esc(q.label)}</span>
+            <button class="btn btn-danger btn-sm" data-del="${esc(q.id)}">🗑</button>
+          </div>
+          <div class="muted" style="font-size:13px;">${esc(q.text)}</div>
+        </div>
+      `).join('');
+
+      mgr.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = () => {
+          const list = getQuickReplies().filter(x => x.id !== btn.dataset.del);
+          saveQuickReplies(list);
+          renderQuickBar();
+          renderManager();
+        };
+      });
+    }
+
+    document.getElementById('btn-add-qr').onclick = () => {
+      const label = document.getElementById('qr-label').value.trim();
+      const text = document.getElementById('qr-text').value.trim();
+      if (!label || !text) { toast('Заполните оба поля', 'error'); return; }
+      const list = getQuickReplies();
+      list.push({ id: uid('qr'), label, text });
+      saveQuickReplies(list);
+      document.getElementById('qr-label').value = '';
+      document.getElementById('qr-text').value = '';
+      renderQuickBar();
+      renderManager();
+      toast('Шаблон добавлен', 'success');
+    };
+
+    renderChat();
+    renderQuickBar();
+    renderManager();
+
+    subscribe(msg => {
+      if (msg.type === 'chat') renderChat();
+      if (msg.type === 'quickReplies') { renderQuickBar(); renderManager(); }
+    });
+  </script>
+</body>
+</html>
