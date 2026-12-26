@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#1a1a2e" />
-  <title>СЦ — SC PWA</title>
+  <meta name="theme-color" content="#e74c3c" />
+  <title>Курсив Маркет — СЦ</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="common.js"></script>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <script src="../shared/common.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body data-role="sc">
   <header class="topbar">
     <div class="left">
-      <span class="badge" id="role-badge">Сотрудник СЦ</span>
+      <div class="brand">Курсив Маркет<small>Сервисный центр</small></div>
     </div>
     <div class="right">
       <span id="net-status" class="net online">● online</span>
-      <a class="nav-link" href="index.html">← Назад</a>
+      <a class="nav-link" href="../index.html">← Все</a>
     </div>
   </header>
 
@@ -38,16 +38,12 @@
 
   <script>
     setRole('sc');
-
     const scanner = new QRScanner('reader');
 
     function renderBoxes() {
       const boxes = getBoxes();
       const list = document.getElementById('box-list');
-      if (!boxes.length) {
-        list.innerHTML = '<p class="empty">Коробок нет.</p>';
-        return;
-      }
+      if (!boxes.length) { list.innerHTML = '<p class="empty">Коробок нет.</p>'; return; }
       list.innerHTML = boxes.map((b, i) => `
         <div class="box-row">
           <div class="box-top">
@@ -63,15 +59,9 @@
         </div>
       `).join('');
 
-      list.querySelectorAll('[data-edit]').forEach(btn => {
-        btn.onclick = () => editBox(+btn.dataset.edit);
-      });
-      list.querySelectorAll('[data-reset]').forEach(btn => {
-        btn.onclick = () => resetBox(+btn.dataset.reset);
-      });
-      list.querySelectorAll('[data-del]').forEach(btn => {
-        btn.onclick = () => deleteBox(+btn.dataset.del);
-      });
+      list.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => editBox(+btn.dataset.edit));
+      list.querySelectorAll('[data-reset]').forEach(btn => btn.onclick = () => resetBox(+btn.dataset.reset));
+      list.querySelectorAll('[data-del]').forEach(btn => btn.onclick = () => deleteBox(+btn.dataset.del));
     }
 
     function editBox(i) {
@@ -117,22 +107,16 @@
       toast('Коробка добавлена', 'success');
     };
 
-    /* ---- Сканер ---- */
     document.getElementById('btn-start').onclick = () => {
       scanner.start(text => {
         const box = incrementBoxScan(text);
-        if (!box) {
-          toast('Коробка не найдена: ' + text, 'error');
-          return;
-        }
+        if (!box) { toast('Коробка не найдена: ' + text, 'error'); return; }
         toast(`✅ ${box.label}: +1 (всего ${box.scanCount})`, 'success');
         renderBoxes();
       }).then(() => {
         document.getElementById('btn-start').disabled = true;
         document.getElementById('btn-stop').disabled = false;
-      }).catch(err => {
-        toast('Ошибка камеры: ' + err.message, 'error');
-      });
+      }).catch(err => toast('Ошибка камеры: ' + err.message, 'error'));
     };
 
     document.getElementById('btn-stop').onclick = () => {
@@ -144,6 +128,12 @@
 
     renderBoxes();
     subscribe(msg => { if (msg.type === 'boxes') renderBoxes(); });
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('../sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
