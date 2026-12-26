@@ -107,9 +107,6 @@ function statusLabel(s){
   if(s==='issued')return 'Выдан';
   if(s==='returned')return 'Возвращён';
   if(s==='partially_returned')return 'Частичный возврат';
-  if(s==='courier_pvz')return 'Едет забирать';
-  if(s==='courier_going')return 'Выезжает';
-  if(s==='courier_arrived')return 'Приехал';
   return s||'—';
 }
 function statusClass(s){
@@ -118,36 +115,40 @@ function statusClass(s){
   if(s==='ready')return 'ready';
   if(s==='issued')return 'issued';
   if(s==='returned'||s==='partially_returned')return 'returned';
-  if(s==='courier_pvz'||s==='courier_going'||s==='courier_arrived')return 'courier';
   return 'transit';
 }
 
-const state={phone:null,products:{},orders:{},tab:'products'};
+const state={phone:null,pin:null,products:{},orders:{},tab:'products'};
 let unsubProducts=null,unsubOrders=null;
 
 function loginRender(){
   document.getElementById('root').innerHTML=`
     <div class="login-wrap"><div class="panel">
       <div class="brand"><div class="logo">П</div><h1>Продавец</h1></div>
-      <h2>Вход по номеру</h2>
-      <p class="muted small">Используйте тот же номер, что и в клиентском приложении</p>
-      <input id="phoneInput" class="input" inputmode="tel" placeholder="+7 999 123-45-67"/>
+      <h2>Вход</h2>
+      <p class="muted small">Тот же номер и PIN, что в клиентском приложении</p>
+      <input id="phoneInput" class="input" inputmode="tel" placeholder="+7 999 123-45-67" autocomplete="off"/>
+      <input id="pinInput" class="input" inputmode="numeric" maxlength="4" type="password" placeholder="PIN-код (4 цифры)"/>
       <div class="err" id="err"></div>
       <button class="btn" id="btnLogin">Войти</button>
     </div></div>`;
   const inp=document.getElementById('phoneInput');
   inp.addEventListener('input',()=>{const f=formatPhone(inp.value);if(f!==inp.value){inp.value=f;inp.setSelectionRange(f.length,f.length);}});
   document.getElementById('btnLogin').onclick=doLogin;
-  inp.addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+  document.getElementById('pinInput').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 }
 async function doLogin(){
   const v=document.getElementById('phoneInput').value;
-  if(digits(v).length<11){document.getElementById('err').textContent='Введите номер полностью';return;}
+  const pin=document.getElementById('pinInput').value.trim();
+  const err=document.getElementById('err');
+  if(digits(v).length<11){err.textContent='Введите номер полностью';return;}
+  if(!/^\d{4}$/.test(pin)){err.textContent='PIN из 4 цифр';return;}
   const phone=normalizePhone(v);
-  const s=await db.ref('users/'+phone).once('value');
-  if(!s.exists()){document.getElementById('err').textContent='Пользователь не найден';return;}
+  const s=await db.ref('users/'+phone+'/pin').once('value');
+  if(!s.exists()){err.textContent='Пользователь не найден. Войдите сначала в клиентском приложении.';return;}
+  if(s.val()!==pin){err.textContent='Неверный PIN';return;}
   localStorage.setItem('mkt_seller_phone',phone);
-  state.phone=phone;
+  state.phone=phone;state.pin=pin;
   initSeller();
 }
 function initSeller(){
