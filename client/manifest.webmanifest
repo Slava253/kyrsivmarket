@@ -1,0 +1,14 @@
+{
+  "name": "Курсив Маркет — Клиент",
+  "short_name": "Курсив Клиент",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fa",
+  "theme_color": "#2f5dff",
+  "lang": "ru",
+  "icons": [
+    { "src": "../icons/icon-client.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
