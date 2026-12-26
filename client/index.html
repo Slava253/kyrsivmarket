@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#1a1a2e" />
-  <title>Клиент — SC PWA</title>
+  <meta name="theme-color" content="#2f5dff" />
+  <title>Курсив Маркет — Клиент</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="common.js"></script>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <script src="../shared/common.js"></script>
 </head>
 <body data-role="client">
   <header class="topbar">
     <div class="left">
-      <span class="badge" id="role-badge">Клиент</span>
+      <div class="brand">Курсив Маркет<small>Клиент</small></div>
     </div>
     <div class="right">
       <span id="net-status" class="net online">● online</span>
-      <a class="nav-link" href="index.html">← Назад</a>
+      <a class="nav-link" href="../index.html">← Все</a>
     </div>
   </header>
 
@@ -41,16 +41,12 @@
   <script>
     setRole('client');
 
-    /* ---- Поиск заказа ---- */
     function renderOrder(orderId) {
       const box = document.getElementById('order-result');
       if (!orderId) { box.innerHTML = ''; return; }
       const orders = getOrders();
       const order = orders.find(o => o.orderId.toLowerCase() === orderId.toLowerCase());
-      if (!order) {
-        box.innerHTML = '<p class="muted">Заказ не найден.</p>';
-        return;
-      }
+      if (!order) { box.innerHTML = '<p class="muted">Заказ не найден.</p>'; return; }
       const boxes = getBoxes();
       const bx = boxes.find(b => b.boxId === order.boxId);
       box.innerHTML = `
@@ -76,14 +72,10 @@
       if (e.key === 'Enter') document.getElementById('btn-track').click();
     });
 
-    /* ---- Чат ---- */
     function renderChat() {
       const box = document.getElementById('chat-messages');
       const chat = getChat();
-      if (!chat.length) {
-        box.innerHTML = '<p class="muted">Напишите сообщение в поддержку.</p>';
-        return;
-      }
+      if (!chat.length) { box.innerHTML = '<p class="muted">Напишите сообщение в поддержку.</p>'; return; }
       box.innerHTML = chat.map(m => {
         const mine = m.from === 'client';
         const time = new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
@@ -110,6 +102,12 @@
 
     renderChat();
     subscribe(msg => { if (msg.type === 'chat') renderChat(); });
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('../sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
