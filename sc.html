@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>СЦ — SC PWA</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="common.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body data-role="sc">
+  <header class="topbar">
+    <div class="left">
+      <span class="badge" id="role-badge">Сотрудник СЦ</span>
+    </div>
+    <div class="right">
+      <span id="net-status" class="net online">● online</span>
+      <a class="nav-link" href="index.html">← Назад</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Сканирование</h2>
+    <div id="reader"></div>
+    <div class="scan-controls">
+      <button class="btn btn-primary" id="btn-start">▶ Сканировать</button>
+      <button class="btn btn-secondary" id="btn-stop" disabled>■ Стоп</button>
+    </div>
+
+    <h2 style="margin-top:24px;">Управление коробками</h2>
+    <button class="btn btn-primary btn-block" id="btn-add" style="margin-bottom:12px;">+ Добавить коробку</button>
+    <div id="box-list"></div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    setRole('sc');
+
+    const scanner = new QRScanner('reader');
+
+    function renderBoxes() {
+      const boxes = getBoxes();
+      const list = document.getElementById('box-list');
+      if (!boxes.length) {
+        list.innerHTML = '<p class="empty">Коробок нет.</p>';
+        return;
+      }
+      list.innerHTML = boxes.map((b, i) => `
+        <div class="box-row">
+          <div class="box-top">
+            <span class="box-name">${esc(b.label || b.boxId)}</span>
+            <span class="box-count">${b.scanCount || 0}</span>
+          </div>
+          <div class="box-qr">QR: ${esc(b.qrPayload)}</div>
+          <div class="box-actions">
+            <button class="btn btn-secondary btn-sm" data-edit="${i}">✏️ Изменить QR</button>
+            <button class="btn btn-secondary btn-sm" data-reset="${i}">🔄 Сброс счёта</button>
+            <button class="btn btn-danger btn-sm" data-del="${i}">🗑 Удалить</button>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-edit]').forEach(btn => {
+        btn.onclick = () => editBox(+btn.dataset.edit);
+      });
+      list.querySelectorAll('[data-reset]').forEach(btn => {
+        btn.onclick = () => resetBox(+btn.dataset.reset);
+      });
+      list.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = () => deleteBox(+btn.dataset.del);
+      });
+    }
+
+    function editBox(i) {
+      const boxes = getBoxes();
+      const b = boxes[i];
+      const newPayload = prompt('Введите новое содержимое QR:', b.qrPayload || '');
+      if (newPayload === null) return;
+      const trimmed = newPayload.trim();
+      if (!trimmed) return;
+      b.qrPayload = trimmed;
+      b.updatedBy = 'sc';
+      b.updatedAt = new Date().toISOString();
+      saveBoxes(boxes);
+      renderBoxes();
+      toast('QR обновлён', 'success');
+    }
+
+    function resetBox(i) {
+      if (!confirm('Сбросить счётчик?')) return;
+      const boxes = getBoxes();
+      boxes[i].scanCount = 0;
+      saveBoxes(boxes);
+      renderBoxes();
+    }
+
+    function deleteBox(i) {
+      const boxes = getBoxes();
+      if (!confirm('Удалить коробку «' + boxes[i].label + '»?')) return;
+      boxes.splice(i, 1);
+      saveBoxes(boxes);
+      renderBoxes();
+    }
+
+    document.getElementById('btn-add').onclick = () => {
+      const label = prompt('Название коробки:', 'Коробка №' + (getBoxes().length + 1));
+      if (label === null) return;
+      const code = prompt('Код / ID (BOX-XXX):', 'BOX-' + String(getBoxes().length + 1).padStart(3, '0'));
+      if (!code) return;
+      const boxes = getBoxes();
+      boxes.push({ boxId: code.trim(), label: label.trim() || code.trim(), qrPayload: code.trim(), scanCount: 0, status: 'idle' });
+      saveBoxes(boxes);
+      renderBoxes();
+      toast('Коробка добавлена', 'success');
+    };
+
+    /* ---- Сканер ---- */
+    document.getElementById('btn-start').onclick = () => {
+      scanner.start(text => {
+        const box = incrementBoxScan(text);
+        if (!box) {
+          toast('Коробка не найдена: ' + text, 'error');
+          return;
+        }
+        toast(`✅ ${box.label}: +1 (всего ${box.scanCount})`, 'success');
+        renderBoxes();
+      }).then(() => {
+        document.getElementById('btn-start').disabled = true;
+        document.getElementById('btn-stop').disabled = false;
+      }).catch(err => {
+        toast('Ошибка камеры: ' + err.message, 'error');
+      });
+    };
+
+    document.getElementById('btn-stop').onclick = () => {
+      scanner.stop().then(() => {
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-stop').disabled = true;
+      });
+    };
+
+    renderBoxes();
+    subscribe(msg => { if (msg.type === 'boxes') renderBoxes(); });
+  </script>
+</body>
+</html>
