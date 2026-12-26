@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>Продавец — SC PWA</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="common.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body data-role="seller">
+  <header class="topbar">
+    <div class="left">
+      <span class="badge" id="role-badge">Продавец</span>
+    </div>
+    <div class="right">
+      <span id="net-status" class="net online">● online</span>
+      <a class="nav-link" href="index.html">← Назад</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Создать коробку и QR</h2>
+    <div class="form-row">
+      <input id="new-label" placeholder="Название (например, Коробка №3)" />
+      <input id="new-code" placeholder="Код / ID (BOX-003)" />
+    </div>
+    <button class="btn btn-primary btn-block" id="btn-create">+ Создать коробку</button>
+    <div id="qr-output"></div>
+
+    <h2 style="margin-top:24px;">Мои коробки</h2>
+    <div id="box-list"></div>
+
+    <h2 style="margin-top:24px;">Чат с поддержкой</h2>
+    <div id="chat-messages" class="chat-messages"></div>
+    <div class="chat-input-row">
+      <input id="chat-input" placeholder="Сообщение в поддержку..." />
+      <button class="btn btn-primary" id="btn-send">Отправить</button>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    setRole('seller');
+
+    function renderBoxes() {
+      const boxes = getBoxes();
+      const list = document.getElementById('box-list');
+      if (!boxes.length) {
+        list.innerHTML = '<p class="empty">Коробок пока нет.</p>';
+        return;
+      }
+      list.innerHTML = boxes.map((b, i) => `
+        <div class="box-row">
+          <div class="box-top">
+            <span class="box-name">${esc(b.label || b.boxId)}</span>
+            <span class="box-count">${b.scanCount || 0}</span>
+          </div>
+          <div class="box-qr">${esc(b.qrPayload)}</div>
+          <div class="box-actions">
+            <button class="btn btn-secondary btn-sm" data-qr="${esc(b.qrPayload)}">📱 Показать QR</button>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-qr]').forEach(btn => {
+        btn.onclick = () => showQR(btn.dataset.qr);
+      });
+    }
+
+    function showQR(payload) {
+      const out = document.getElementById('qr-output');
+      out.innerHTML = '';
+      new QRCode(out, {
+        text: payload,
+        width: 200,
+        height: 200,
+        colorDark: '#000',
+        colorLight: '#fff',
+      });
+      out.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    document.getElementById('btn-create').onclick = () => {
+      const label = document.getElementById('new-label').value.trim();
+      const code = document.getElementById('new-code').value.trim();
+      if (!label || !code) {
+        toast('Заполните название и код', 'error');
+        return;
+      }
+      const boxes = getBoxes();
+      if (boxes.find(b => b.boxId === code)) {
+        toast('Код уже существует', 'error');
+        return;
+      }
+      boxes.push({ boxId: code, label, qrPayload: code, scanCount: 0, status: 'idle' });
+      saveBoxes(boxes);
+      document.getElementById('new-label').value = '';
+      document.getElementById('new-code').value = '';
+      toast('Коробка создана', 'success');
+      renderBoxes();
+      showQR(code);
+    };
+
+    /* ---- Чат ---- */
+    function renderChat() {
+      const box = document.getElementById('chat-messages');
+      const chat = getChat();
+      if (!chat.length) {
+        box.innerHTML = '<p class="muted">Сообщений пока нет.</p>';
+        return;
+      }
+      box.innerHTML = chat.map(m => {
+        const mine = m.from === 'seller';
+        const time = new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+        return `<div class="msg ${mine ? 'me' : 'them'}">
+          ${esc(m.text)}
+          <div class="msg-meta">${esc(m.from)} · ${time}</div>
+        </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function send() {
+      const inp = document.getElementById('chat-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      addChatMessage({ from: 'seller', text });
+      inp.value = '';
+      renderChat();
+    }
+    document.getElementById('btn-send').onclick = send;
+    document.getElementById('chat-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') send();
+    });
+
+    renderBoxes();
+    renderChat();
+    subscribe(msg => {
+      if (msg.type === 'boxes') renderBoxes();
+      if (msg.type === 'chat') renderChat();
+    });
+  </script>
+</body>
+</html>
