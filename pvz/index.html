@@ -67,6 +67,12 @@ h2{font-size:20px;margin:0 0 12px}
 .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .prog{height:6px;background:#0f1530;border-radius:999px;overflow:hidden;margin:8px 0}
 .prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.check-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:var(--card2);
+  margin-bottom:6px;cursor:pointer;border:1px solid transparent;transition:.15s}
+.check-row:has(input:checked){border-color:var(--accent);background:rgba(91,124,255,.1)}
+.check-row input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex-shrink:0}
+.unit-row{display:flex;justify-content:space-between;padding:6px 8px;background:var(--card2);
+  border-radius:8px;margin-bottom:4px;font-size:12px}
 </style>
 </head>
 <body>
@@ -168,7 +174,7 @@ function render(){
   if(!state.pvzId||!state.pvz){loginRender();return;}
   const incoming=Object.entries(state.orders).filter(([,o])=>['sc_pending','transit','pending'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts);
   const ready=Object.entries(state.orders).filter(([,o])=>o.status==='ready').sort(([,a],[,b])=>b.ts-a.ts);
-  const issued=Object.entries(state.orders).filter(([,o])=>['issued','returned','partially_returned'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts).slice(0,30);
+  const issued=Object.entries(state.orders).filter(([,o])=>['issued','returned','partially_returned'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts).slice(0,50);
   const tabs=[
     {id:'incoming',label:`Приёмка (${incoming.length})`},
     {id:'ready',label:`Готовы (${ready.length})`},
@@ -180,6 +186,7 @@ function render(){
   if(state.tab==='issued')entries=issued;
   const content=!entries.length?'<div class="empty">Нет заказов</div>':entries.map(([id,o])=>{
     const st=statusClass(o.status);
+    const canReturn = (o.status==='ready')||(o.status==='issued')||(o.status==='partially_returned');
     return`<div class="order">
       <div class="order-head">
         <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
@@ -189,8 +196,8 @@ function render(){
       <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
       <div class="row-btns">
         ${state.tab==='incoming'?`<button class="btn small blue" data-scanbox="${id}">📷 Принять (скан штук)</button>`:''}
-        ${state.tab==='ready'?`<button class="btn small ok" data-issue="${id}">Выдать</button>
-          <button class="btn small warn" data-return="${id}">↩ Возврат</button>`:''}
+        ${state.tab==='ready'?`<button class="btn small ok" data-issue="${id}">Выдать</button>`:''}
+        ${canReturn?`<button class="btn small warn" data-return="${id}">↩ Возврат</button>`:''}
       </div>
     </div>`;
   }).join('');
@@ -213,7 +220,7 @@ function render(){
   };
 }
 
-/* ---------- СКАН ШТУК ---------- */
+/* ---------- СКАН ШТУК (одно сканирование = одна штука) ---------- */
 let lastScan={qr:'',ts:0};
 const SCAN_CD=300;
 
@@ -238,7 +245,7 @@ function renderScanModal(){
   document.getElementById('scanProg').style.width=(total?Math.round(done/total*100):0)+'%';
   document.getElementById('unitList').innerHTML=units.length?units.map(u=>{
     const ok=u&&u.pvzScannedAt;
-    return`<div style="display:flex;justify-content:space-between;padding:6px 8px;background:var(--card2);border-radius:8px;margin-bottom:4px;font-size:12px">
+    return`<div class="unit-row">
       <span>${ok?'✅':'⬜'} ${esc(u.name||'—')}</span>
       <span class="muted">${esc(u.qr||'—')}</span>
     </div>`;
@@ -312,41 +319,89 @@ async function issueOrder(orderId){
   toast('Заказ выдан','ok');
 }
 
-/* ---------- ВОЗВРАТ ---------- */
+/* ---------- ВОЗВРАТ (выбор одной или нескольких штук) ---------- */
 async function openReturn(orderId){
   const o=state.orders[orderId];
   if(!o)return;
-  const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId+'/return').once('value');
-  const ret=oSnap.val();
-  const body=document.getElementById('returnModalBody');
-  if(!ret){
-    body.innerHTML=`<div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
-      <div class="muted small">Клиент ещё не подал заявку на возврат</div>`;
-  }else if(ret.status==='pending'){
-    body.innerHTML=`<div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
-      <div class="muted small" style="margin-bottom:10px">Причина: <b>${esc(ret.reason)}</b></div>
-      <div class="muted small" style="margin-bottom:10px">Товары: ${(ret.items||[]).join(', ')}</div>
-      <button class="btn ok" id="btnReturnDone">Подтвердить возврат</button>`;
-    document.getElementById('btnReturnDone').onclick=async()=>{
-      const oFull=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
-      const orderFull=oFull.val()||{};
-      const fullCount=(orderFull.items||[]).length;
-      const partialCount=(ret.items||[]).length;
-      const newStatus=(partialCount>=fullCount)?'returned':'partially_returned';
-      const updates={};
-      updates['users/'+o.phone+'/orders/'+orderId+'/return/status']='done';
-      updates['users/'+o.phone+'/orders/'+orderId+'/return/doneAt']=Date.now();
-      updates['users/'+o.phone+'/orders/'+orderId+'/status']=newStatus;
-      updates['orderIndex/'+orderId+'/status']=newStatus;
-      if(o.code6)updates['codeIndex/'+o.code6+'/status']=newStatus;
-      await db.ref().update(updates);
-      toast('Возврат оформлен','ok');
-      closeModal('returnModal');
-    };
-  }else{
-    body.innerHTML=`<div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
-      <div class="muted small">Возврат уже обработан</div>`;
+  const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
+  const order=oSnap.val()||{};
+  const units=order.units||[];
+  const ret=order.return||null;
+  const returnedUnits=(ret&&Array.isArray(ret.units))?ret.units:[];
+
+  let preselected=[];
+  if(ret&&ret.status==='pending'&&Array.isArray(ret.items)&&ret.items.length&&!returnedUnits.length){
+    units.forEach((u,i)=>{if(u&&ret.items.includes(u.productId))preselected.push(i);});
   }
+
+  const body=document.getElementById('returnModalBody');
+  if(!units.length){
+    body.innerHTML=`<div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
+      <div class="muted small">В заказе нет штук</div>`;
+    openModal('returnModal');
+    return;
+  }
+
+  const listHtml=units.map((u,i)=>{
+    const done=returnedUnits.includes(i);
+    const checked=(done||preselected.includes(i))?'checked':'';
+    const disabled=done?'disabled':'';
+    return`<label class="check-row">
+      <input type="checkbox" data-ret-unit="${i}" ${checked} ${disabled}/>
+      <span style="flex:1;font-size:13px">${esc(u.name||'Товар')}</span>
+      <span class="muted small">${esc(u.qr||'')}</span>
+    </label>`;
+  }).join('');
+
+  body.innerHTML=`
+    <div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
+    <p class="muted small" style="margin:0 0 10px">Отметьте товары, которые возвращает клиент</p>
+    <div id="returnUnitsBox">${listHtml}</div>
+    <h3 style="margin-top:14px;font-size:15px;color:var(--muted)">Причина</h3>
+    <select id="returnReason" class="input">
+      <option value="">Выберите причину…</option>
+      <option value="Брак">Брак</option>
+      <option value="Не подошёл товар">Не подошёл товар</option>
+      <option value="Не соответствует описанию">Не соответствует описанию</option>
+      <option value="Повреждён при доставке">Повреждён при доставке</option>
+      <option value="Иное">Иное</option>
+    </select>
+    <button class="btn ok" id="btnReturnConfirm">Подтвердить возврат</button>
+  `;
+
+  if(ret&&ret.reason){
+    const sel=document.getElementById('returnReason');
+    if([...sel.options].some(opt=>opt.value===ret.reason))sel.value=ret.reason;
+  }
+
+  document.getElementById('btnReturnConfirm').onclick=async()=>{
+    const selected=Array.from(body.querySelectorAll('[data-ret-unit]:checked'))
+      .filter(c=>!c.disabled)
+      .map(c=>Number(c.dataset.retUnit));
+    const allSelected=Array.from(new Set([...returnedUnits,...selected]));
+    if(!selected.length&&!returnedUnits.length){toast('Выберите хотя бы один товар','err');return;}
+    const reason=document.getElementById('returnReason').value||(ret&&ret.reason)||'Возврат в ПВЗ';
+    const productIds=Array.from(new Set(allSelected.map(i=>units[i]&&units[i].productId).filter(Boolean)));
+    const full=allSelected.length>=units.length;
+    const newStatus=full?'returned':'partially_returned';
+    const updates={};
+    updates['users/'+o.phone+'/orders/'+orderId+'/return']={
+      reason,
+      items:productIds,
+      units:allSelected,
+      status:'done',
+      doneAt:Date.now(),
+      ts:(ret&&ret.ts)||Date.now()
+    };
+    updates['users/'+o.phone+'/orders/'+orderId+'/status']=newStatus;
+    updates['orderIndex/'+orderId+'/status']=newStatus;
+    if(o.code6)updates['codeIndex/'+o.code6+'/status']=newStatus;
+    if(o.boxCode)updates['boxIndex/'+o.boxCode+'/status']=newStatus;
+    await db.ref().update(updates);
+    toast('Возврат оформлен','ok');
+    closeModal('returnModal');
+  };
+
   openModal('returnModal');
 }
 
