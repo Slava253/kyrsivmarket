@@ -1,0 +1,14 @@
+{
+  "name": "Курсив Маркет — Курьер",
+  "short_name": "Курсив Курьер",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fa",
+  "theme_color": "#1abc9c",
+  "lang": "ru",
+  "icons": [
+    { "src": "../icons/icon-curier.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
