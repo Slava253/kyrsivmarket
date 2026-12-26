@@ -1,0 +1,14 @@
+{
+  "name": "Курсив Маркет — ПВЗ",
+  "short_name": "Курсив ПВЗ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6fa",
+  "theme_color": "#27ae60",
+  "lang": "ru",
+  "icons": [
+    { "src": "../icons/icon-pvz.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
