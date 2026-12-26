@@ -26,7 +26,6 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,san
 .content{padding:16px;flex:1;padding-bottom:40px}
 h2{font-size:20px;margin:0 0 12px}
 .muted{color:var(--muted)} .small{font-size:12px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px}
 .input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--border);
   background:#0f1530;color:var(--text);font-size:15px;margin-bottom:10px;font-family:inherit;outline:none}
 .input:focus{border-color:var(--accent)}
@@ -66,16 +65,20 @@ h2{font-size:20px;margin:0 0 12px}
   background:var(--card2);border:1px solid var(--border);font-size:14px;z-index:9999;max-width:90vw}
 .toast.ok{border-color:var(--ok)} .toast.err{border-color:var(--err)}
 .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.prog{height:6px;background:#0f1530;border-radius:999px;overflow:hidden;margin:8px 0}
+.prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
 </style>
 </head>
 <body>
 <div class="wrap" id="root"></div>
 
-<div id="scanModal" class="modal"><div class="modal-body">
-  <div class="modal-head"><b>Сканирование штук</b><button class="close-btn" data-close="scanModal">✕</button></div>
+<div id="scanUnitsModal" class="modal"><div class="modal-body">
+  <div class="modal-head"><b>Скан штук</b><button class="close-btn" data-close="scanUnitsModal">✕</button></div>
   <div id="scanTarget" class="muted small" style="margin-bottom:10px"></div>
-  <input id="scanInput" class="input" placeholder="QR товара (prod…)" autocomplete="off"/>
-  <button class="btn ok" id="btnScanApply">Применить</button>
+  <div class="prog"><div id="scanProg" style="width:0"></div></div>
+  <input id="unitInput" class="input" placeholder="QR товара (prod…)" autocomplete="off"/>
+  <button class="btn ok" id="btnUnitAdd">+1 штука</button>
+  <div id="unitList" style="margin-top:12px"></div>
 </div></div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -122,50 +125,7 @@ function statusClass(s){
   return 'transit';
 }
 
-let scanGuard={code:'',ts:0};
-const SCAN_COOLDOWN=1200;
-async function scanUnitOnce(orderId, phone, qr, stage){
-  stage=stage||'courierScannedAt';
-  const now=Date.now();
-  if(scanGuard.code===qr&&now-scanGuard.ts<SCAN_COOLDOWN)return{skipped:true};
-  scanGuard={code:qr,ts:now};
-  const unitsRef=db.ref('users/'+phone+'/orders/'+orderId+'/units');
-  let hit=null;
-  await unitsRef.transaction(units=>{
-    hit=null;
-    if(!units)return units;
-    for(let i=0;i<units.length;i++){
-      const u=units[i];
-      if(u&&u.qr===qr&&!u[stage]){
-        u[stage]=now;
-        hit={name:u.name,index:i};
-        break;
-      }
-    }
-    return units;
-  });
-  if(!hit)return{notFound:true};
-  const snap=await unitsRef.once('value');
-  const units=snap.val()||[];
-  const total=units.length;
-  const done=units.filter(u=>u&&u[stage]).length;
-  if(done===total){
-    const idxSnap=await db.ref('orderIndex/'+orderId).once('value');
-    const idx=idxSnap.val()||{};
-    let nextStatus=idx.status||'issued';
-    if(idx.deliveryType==='courier')nextStatus='issued';
-    const updates={};
-    updates['users/'+phone+'/orders/'+orderId+'/status']=nextStatus;
-    updates['users/'+phone+'/orders/'+orderId+'/issuedAt']=Date.now();
-    updates['orderIndex/'+orderId+'/status']=nextStatus;
-    if(idx.code6)updates['codeIndex/'+idx.code6+'/status']=nextStatus;
-    if(idx.boxCode)updates['boxIndex/'+idx.boxCode+'/status']=nextStatus;
-    await db.ref().update(updates);
-  }
-  return{ok:true,name:hit.name,done,total,allDone:done===total};
-}
-
-const state={login:null,name:'',orderIndex:{},tab:'pickup',scanOrderId:null};
+const state={login:null,name:'',orderIndex:{},tab:'pickup',scanOrder:null};
 let unsubIdx=null;
 
 function loginRender(){
@@ -184,9 +144,10 @@ function loginRender(){
 async function doLogin(){
   const login=document.getElementById('loginInput').value.trim().toLowerCase();
   const pass=document.getElementById('passInput').value.trim();
-  if(!login||!pass){document.getElementById('err').textContent='Заполните поля';return;}
+  const err=document.getElementById('err');
+  if(!login||!pass){err.textContent='Заполните поля';return;}
   const s=await db.ref('couriers/'+login).once('value');
-  if(!s.exists()||s.val().password!==pass){document.getElementById('err').textContent='Неверный логин или пароль';return;}
+  if(!s.exists()||s.val().password!==pass){err.textContent='Неверный логин или пароль';return;}
   localStorage.setItem('mkt_cour_login',login);
   state.login=login;
   state.name=s.val().name||login;
@@ -200,9 +161,11 @@ function initCourier(){
 }
 function render(){
   if(!state.login){loginRender();return;}
-  const all=Object.entries(state.orderIndex).filter(([,o])=>o.deliveryType==='courier').sort(([,a],[,b])=>b.ts-a.ts);
+  const all=Object.entries(state.orderIndex)
+    .filter(([,o])=>o.deliveryType==='courier')
+    .sort(([,a],[,b])=>b.ts-a.ts);
   const toPickup=all.filter(([,o])=>o.status==='sc_pending'||o.status==='transit');
-  const toDeliver=all.filter(([,o])=>o.status==='courier_going');
+  const toDeliver=all.filter(([,o])=>o.status==='courier_going'||o.status==='courier_arrived');
   const done=all.filter(([,o])=>o.status==='issued').slice(0,20);
   const tabs=[
     {id:'pickup',label:`Забрать (${toPickup.length})`},
@@ -225,7 +188,7 @@ function render(){
       <div class="muted small">👤 ${esc(o.phone)} · ${fmt(o.total)}</div>
       <div class="row-btns">
         ${state.tab==='pickup'?`<button class="btn small blue" data-pickup="${id}">Забрал со склада</button>`:''}
-        ${state.tab==='deliver'?`<button class="btn small ok" data-scanunits="${id}">Скан штук</button>`:''}
+        ${state.tab==='deliver'?`<button class="btn small ok" data-scanunits="${id}">📷 Доставлено (скан штук)</button>`:''}
       </div>
     </div>`;
   }).join('');
@@ -246,54 +209,118 @@ function render(){
     state.login=null;loginRender();
   };
 }
+
+/* ---------- СКАН ШТУК ---------- */
+let lastScan={qr:'',ts:0};
+const SCAN_CD=300;
+
 async function openScanUnits(orderId){
   const o=state.orderIndex[orderId];
   if(!o)return;
-  state.scanOrderId=orderId;
   const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
   const order=oSnap.val()||{};
-  const units=order.units||[];
+  state.scanOrder={orderId,phone:o.phone,order,code6:o.code6};
+  renderScanModal();
+  openModal('scanUnitsModal');
+  setTimeout(()=>document.getElementById('unitInput').focus(),100);
+}
+function renderScanModal(){
+  const s=state.scanOrder;
+  if(!s)return;
+  const units=s.order.units||[];
   const done=units.filter(u=>u&&u.courierScannedAt).length;
-  document.getElementById('scanTarget').innerHTML=`<b>Заказ ${esc(o.code6||'')}</b><br>Отсканировано: <b>${done}/${units.length}</b>`;
-  document.getElementById('scanInput').value='';
-  document.getElementById('btnScanApply').onclick=applyScan;
-  document.getElementById('scanInput').onkeydown=e=>{if(e.key==='Enter')applyScan();};
-  openModal('scanModal');
-  setTimeout(()=>document.getElementById('scanInput').focus(),100);
+  const total=units.length;
+  document.getElementById('scanTarget').innerHTML=
+    `<b>Заказ ${esc(s.code6||'')}</b> · ${esc(s.phone)}<br>Отсканировано: <b>${done}/${total}</b>`;
+  document.getElementById('scanProg').style.width=(total?Math.round(done/total*100):0)+'%';
+  document.getElementById('unitList').innerHTML=units.length?units.map(u=>{
+    const ok=u&&u.courierScannedAt;
+    return`<div style="display:flex;justify-content:space-between;padding:6px 8px;background:var(--card2);border-radius:8px;margin-bottom:4px;font-size:12px">
+      <span>${ok?'✅':'⬜'} ${esc(u.name||'—')}</span>
+      <span class="muted">${esc(u.qr||'—')}</span>
+    </div>`;
+  }).join(''):'<div class="muted small">В заказе нет штук</div>';
 }
-async function applyScan(){
-  const inp=document.getElementById('scanInput');
-  const code=inp.value.trim();
-  if(!code)return;
-  const o=state.orderIndex[state.scanOrderId];
-  const r=await scanUnitOnce(state.scanOrderId,o.phone,code,'courierScannedAt');
-  if(r.skipped)return;
-  if(r.notFound){toast('Штука не найдена или уже отсканирована','err');return;}
-  toast(`✅ ${r.name}: ${r.done}/${r.total}`,'ok');
-  document.getElementById('scanTarget').innerHTML=`<b>Заказ ${esc(o.code6||'')}</b><br>Отсканировано: <b>${r.done}/${r.total}</b>`;
+async function applyUnitScan(){
+  const s=state.scanOrder;
+  if(!s)return;
+  const inp=document.getElementById('unitInput');
+  const qr=inp.value.trim();
+  if(!qr)return;
+  const now=Date.now();
+  if(qr===lastScan.qr&&now-lastScan.ts<SCAN_CD){inp.value='';return;}
+  lastScan={qr,ts:now};
+
+  const unitsRef=db.ref('users/'+s.phone+'/orders/'+s.orderId+'/units');
+  let hit=null;
+  await unitsRef.transaction(units=>{
+    hit=null;
+    if(!units)return units;
+    for(let i=0;i<units.length;i++){
+      const u=units[i];
+      if(u&&u.qr===qr&&!u.courierScannedAt){
+        u.courierScannedAt=now;
+        hit={name:u.name,index:i};
+        break;
+      }
+    }
+    return units;
+  });
   inp.value='';
-  if(r.allDone){toast('Заказ доставлен','ok');setTimeout(()=>closeModal('scanModal'),600);}
+
+  if(!hit){toast('Не найдено или уже отсканировано: '+qr,'err');return;}
+
+  const freshSnap=await db.ref('users/'+s.phone+'/orders/'+s.orderId+'/units').once('value');
+  const units=freshSnap.val()||[];
+  const done=units.filter(u=>u&&u.courierScannedAt).length;
+  const total=units.length;
+  s.order.units=units;
+  renderScanModal();
+
+  if(done===total){
+    const updates={};
+    updates['users/'+s.phone+'/orders/'+s.orderId+'/status']='issued';
+    updates['users/'+s.phone+'/orders/'+s.orderId+'/issuedAt']=Date.now();
+    updates['orderIndex/'+s.orderId+'/status']='issued';
+    if(s.code6)updates['codeIndex/'+s.code6+'/status']='issued';
+    const o=state.orderIndex[s.orderId];
+    if(o&&o.boxCode)updates['boxIndex/'+o.boxCode+'/status']='issued';
+    await db.ref().update(updates);
+    toast(`✅ ${hit.name}: ${done}/${total} — доставлено`,'ok');
+    setTimeout(()=>closeModal('scanUnitsModal'),700);
+  }else{
+    toast(`✅ ${hit.name}: ${done}/${total}`,'ok');
+  }
 }
+document.getElementById('btnUnitAdd').onclick=applyUnitScan;
+document.getElementById('unitInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyUnitScan();});
+
+/* ---------- ЗАБРАТЬ СО СКЛАДА ---------- */
+async function pickupOrder(orderId){
+  const o=state.orderIndex[orderId];
+  if(!o)return;
+  const updates={};
+  updates['users/'+o.phone+'/orders/'+orderId+'/status']='courier_going';
+  updates['orderIndex/'+orderId+'/status']='courier_going';
+  if(o.code6)updates['codeIndex/'+o.code6+'/status']='courier_going';
+  if(o.boxCode)updates['boxIndex/'+o.boxCode+'/status']='courier_going';
+  await db.ref().update(updates);
+  toast('Заказ забран, едем к клиенту','ok');
+}
+
+/* ---------- ОБРАБОТЧИКИ ---------- */
 document.addEventListener('click',async(e)=>{
   const cl=e.target.closest('[data-close]');
   if(cl){closeModal(cl.dataset.close);return;}
   const tab=e.target.closest('[data-tab]');
   if(tab){state.tab=tab.dataset.tab;render();return;}
   const pu=e.target.closest('[data-pickup]');
-  if(pu){
-    const id=pu.dataset.pickup;
-    const o=state.orderIndex[id];
-    const updates={};
-    updates['users/'+o.phone+'/orders/'+id+'/status']='courier_going';
-    updates['orderIndex/'+id+'/status']='courier_going';
-    if(o.code6)updates['codeIndex/'+o.code6+'/status']='courier_going';
-    await db.ref().update(updates);
-    toast('Заказ забран, едем к клиенту','ok');
-    return;
-  }
+  if(pu){pickupOrder(pu.dataset.pickup);return;}
   const su=e.target.closest('[data-scanunits]');
   if(su){openScanUnits(su.dataset.scanunits);return;}
 });
+
+/* ---------- BOOT ---------- */
 (function boot(){
   const saved=localStorage.getItem('mkt_cour_login');
   if(saved){
