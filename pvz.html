@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>ПВЗ — SC PWA</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="common.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body data-role="pvz">
+  <header class="topbar">
+    <div class="left">
+      <span class="badge" id="role-badge">ПВЗ</span>
+    </div>
+    <div class="right">
+      <span id="net-status" class="net online">● online</span>
+      <a class="nav-link" href="index.html">← Назад</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Приёмка коробок</h2>
+    <div id="reader"></div>
+    <div class="scan-controls">
+      <button class="btn btn-primary" id="btn-start">▶ Сканировать</button>
+      <button class="btn btn-secondary" id="btn-stop" disabled>■ Стоп</button>
+    </div>
+    <p class="muted" style="margin:12px 0;">Одно сканирование = одна коробка. Повторный скан в течение 1,5 с игнорируется.</p>
+
+    <h2 style="margin-top:24px;">Принятые коробки</h2>
+    <div id="box-list"></div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    setRole('pvz');
+
+    const scanner = new QRScanner('reader');
+
+    function renderBoxes() {
+      const boxes = getBoxes();
+      const list = document.getElementById('box-list');
+      if (!boxes.length) {
+        list.innerHTML = '<p class="empty">Коробок пока нет.</p>';
+        return;
+      }
+      list.innerHTML = boxes.map(b => `
+        <div class="box-row">
+          <div class="box-top">
+            <span class="box-name">${esc(b.label || b.boxId)}</span>
+            <span class="box-count">${b.scanCount || 0}</span>
+          </div>
+          <div class="box-qr">QR: ${esc(b.qrPayload)}</div>
+          <div class="muted" style="font-size:12px;">
+            Последний скан: ${b.lastScanAt ? new Date(b.lastScanAt).toLocaleString('ru-RU') : '—'}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btn-start').onclick = () => {
+      scanner.start(text => {
+        const box = incrementBoxScan(text);
+        if (!box) {
+          toast('Коробка не найдена: ' + text, 'error');
+          return;
+        }
+        toast(`✅ ${box.label}: +1 (всего ${box.scanCount})`, 'success');
+        renderBoxes();
+      }).then(() => {
+        document.getElementById('btn-start').disabled = true;
+        document.getElementById('btn-stop').disabled = false;
+      }).catch(err => {
+        toast('Ошибка камеры: ' + err.message, 'error');
+      });
+    };
+
+    document.getElementById('btn-stop').onclick = () => {
+      scanner.stop().then(() => {
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-stop').disabled = true;
+      });
+    };
+
+    renderBoxes();
+    subscribe(msg => { if (msg.type === 'boxes') renderBoxes(); });
+  </script>
+</body>
+</html>
