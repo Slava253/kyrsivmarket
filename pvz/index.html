@@ -78,7 +78,6 @@ h2{font-size:20px;margin:0 0 12px}
   margin-bottom:6px;cursor:pointer;border:1px solid transparent;transition:.15s}
 .check-row:has(input:checked){border-color:var(--accent);background:rgba(91,124,255,.1)}
 .check-row input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex-shrink:0}
-/* Анимация оплаты */
 .pay-anim{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);z-index:3000;
   display:none;align-items:center;justify-content:center;padding:20px}
 .pay-anim.show{display:flex}
@@ -495,7 +494,6 @@ function renderIssueBlock(){
   const refused=units.filter(u=>u&&u.refusedAt).length;
   const total=units.length;
 
-  // Статус оплаты
   const ps=paymentSummary(iss.order);
   let payBadge;
   if(ps.total===0){
@@ -682,22 +680,20 @@ async function finishIssue(){
     const walletRef=db.ref('users/'+iss.phone+'/wallet');
     let ok=false,failReason='';
     try{
-      const snap=await walletRef.once('value');
-      const bal=Number(snap.val())||0;
-      if(bal<needSum){
-        failReason='Недостаточно средств на кошельке (нужно '+fmt(needSum)+', есть '+fmt(bal)+')';
-      }else{
-        const res=await walletRef.transaction(w=>{
-          if((Number(w)||0)<needSum)return;
-          return (Number(w)||0)-needSum;
-        });
-        if(res.committed){
-          const after=await walletRef.once('value');
-          if((Number(after.val())||0)<=bal-needSum)ok=true;
-          else failReason='Транзакция не подтверждена';
-        }else{
-          failReason='Не удалось списать средства';
+      let reason='';
+      const res=await walletRef.transaction(w=>{
+        const cur=(w===null)?0:Number(w);
+        if(cur<needSum){
+          reason='Недостаточно средств на кошельке (нужно '+fmt(needSum)+', есть '+fmt(cur)+')';
+          return cur;
         }
+        reason='';
+        return cur-needSum;
+      });
+      if(res.committed && !reason){
+        ok=true;
+      }else{
+        failReason=reason||'Не удалось списать средства';
       }
     }catch(e){failReason=e.message||'Ошибка'}
 
@@ -734,14 +730,12 @@ async function finalizeIssue(iss,units,issuedIdx,refusedIdx,unpaidIssued,paidBy,
     }
   }
 
-  // Пересчёт paymentStatus
   const ps=paymentSummary({...iss.order,units});
   let payStatus;
   if(ps.all)payStatus='paid';
   else if(ps.any)payStatus='partial';
   else payStatus='unpaid';
 
-  // Статус заказа
   let newStatus;
   if(refusedIdx.length===units.length)newStatus='returned';
   else if(refusedIdx.length>0)newStatus='partially_returned';
@@ -840,7 +834,6 @@ async function openReturn(orderId){
     const full=allSelected.length>=units.length;
     const newStatus=full?'returned':'partially_returned';
 
-    // Возврат денег за оплаченные возвращаемые штуки
     let refundSum=0;
     for(const i of allSelected){
       const u=units[i];
