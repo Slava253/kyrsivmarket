@@ -675,20 +675,32 @@ async function createOrder(pvzId, deliveryType, address, paymentMethod){
   return { orderId, code6, boxCode };
 }
 
-/* ====== ОПЛАТА ЗАКАЗА (полная / частичная) ====== */
+/* ====== ОПЛАТА ЗАКАЗА (атомарное списание) ====== */
+async function debitWallet(need){
+  const walletRef = db.ref('users/'+state.phone+'/wallet');
+  let reason = '';
+  const res = await walletRef.transaction(w => {
+    const cur = (w === null) ? 0 : Number(w);
+    if (cur < need){
+      reason = 'Недостаточно средств. Нужно: ' + fmt(need) + ', на кошельке: ' + fmt(cur);
+      return cur;
+    }
+    reason = '';
+    return cur - need;
+  });
+  if (!res.committed || reason) throw new Error(reason || 'Не удалось списать средства');
+}
+
 async function payOrder(orderId) {
   const oSnap = await db.ref('users/'+state.phone+'/orders/'+orderId).once('value');
   if (!oSnap.exists()) throw new Error('Заказ не найден');
   const o = oSnap.val();
   const units = orderUnits(o);
 
-  // Legacy: нет units — платим весь total
   if (!units.length){
     if (o.paymentStatus === 'paid') throw new Error('Заказ уже оплачен');
-    const bal = state.user.wallet || 0;
-    if (bal < o.total) throw new Error('Недостаточно средств. Нужно: ' + fmt(o.total));
+    await debitWallet(o.total);
     const updates = {};
-    updates['users/'+state.phone+'/wallet'] = bal - o.total;
     updates['users/'+state.phone+'/orders/'+orderId+'/paymentStatus'] = 'paid';
     updates['orderIndex/'+orderId+'/paymentStatus'] = 'paid';
     await db.ref().update(updates);
@@ -696,7 +708,6 @@ async function payOrder(orderId) {
     return;
   }
 
-  // Проверка: уже всё оплачено?
   if (legacyAllPaid(o)) throw new Error('Заказ уже оплачен');
 
   const unpaidIdx = [];
@@ -711,14 +722,12 @@ async function payOrder(orderId) {
   }
   if (!need) throw new Error('Не удалось рассчитать сумму');
 
-  const bal = state.user.wallet || 0;
-  if (bal < need) throw new Error('Недостаточно средств. Нужно: ' + fmt(need));
+  await debitWallet(need);
 
   const now = Date.now();
   for (const i of unpaidIdx){ units[i].paidAt = now; units[i].paidBy = 'wallet'; }
 
   const updates = {};
-  updates['users/'+state.phone+'/wallet'] = bal - need;
   updates['users/'+state.phone+'/orders/'+orderId+'/units'] = units;
   updates['users/'+state.phone+'/orders/'+orderId+'/paymentStatus'] = 'paid';
   updates['orderIndex/'+orderId+'/paymentStatus'] = 'paid';
@@ -744,8 +753,7 @@ async function payPartial(orderId, indices) {
   }
   if (!validIdx.length) throw new Error('Нечего оплачивать');
 
-  const bal = state.user.wallet || 0;
-  if (bal < need) throw new Error('Недостаточно средств. Нужно: ' + fmt(need));
+  await debitWallet(need);
 
   const now = Date.now();
   for (const i of validIdx){ units[i].paidAt = now; units[i].paidBy = 'wallet'; }
@@ -754,7 +762,6 @@ async function payPartial(orderId, indices) {
   const newPayStatus = allPaid ? 'paid' : 'partial';
 
   const updates = {};
-  updates['users/'+state.phone+'/wallet'] = bal - need;
   updates['users/'+state.phone+'/orders/'+orderId+'/units'] = units;
   updates['users/'+state.phone+'/orders/'+orderId+'/paymentStatus'] = newPayStatus;
   updates['orderIndex/'+orderId+'/paymentStatus'] = newPayStatus;
