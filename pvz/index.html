@@ -67,30 +67,39 @@ h2{font-size:20px;margin:0 0 12px}
 .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .prog{height:6px;background:#0f1530;border-radius:999px;overflow:hidden;margin:8px 0}
 .prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.unit-row{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:var(--card2);
+  border-radius:8px;margin-bottom:4px;font-size:12px;gap:8px}
+.cell-big{font-size:28px;font-weight:800;color:#a5b8ff;text-align:center;padding:12px;
+  background:#0a1024;border-radius:14px;border:1px dashed var(--border);margin-bottom:12px}
 .check-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:var(--card2);
   margin-bottom:6px;cursor:pointer;border:1px solid transparent;transition:.15s}
 .check-row:has(input:checked){border-color:var(--accent);background:rgba(91,124,255,.1)}
 .check-row input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex-shrink:0}
-.unit-row{display:flex;justify-content:space-between;padding:6px 8px;background:var(--card2);
-  border-radius:8px;margin-bottom:4px;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap" id="root"></div>
 
-<div id="scanUnitsModal" class="modal"><div class="modal-body">
-  <div class="modal-head"><b>Приёмка штук</b><button class="close-btn" data-close="scanUnitsModal">✕</button></div>
-  <div id="scanTarget" class="muted small" style="margin-bottom:10px"></div>
-  <div class="prog"><div id="scanProg" style="width:0"></div></div>
-  <input id="unitInput" class="input" placeholder="QR товара (prod…)" autocomplete="off"/>
-  <button class="btn ok" id="btnUnitAdd">+1 штука</button>
-  <div id="unitList" style="margin-top:12px"></div>
+<div id="pvzReceiveModal" class="modal"><div class="modal-body">
+  <div class="modal-head"><b>Приёмка коробки</b><button class="close-btn" data-close="pvzReceiveModal">✕</button></div>
+  <div id="pvzReceiveInfo" class="muted small" style="margin-bottom:10px"></div>
+  <div id="pvzReceiveCell" class="cell-big">Ячейка: —</div>
+  <div class="prog"><div id="pvzReceiveProg" style="width:0"></div></div>
+  <div id="pvzReceiveTarget" class="muted small" style="margin-bottom:10px"></div>
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <input id="pvzReceiveUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off"/>
+    <button class="btn small blue" id="pvzReceiveUnitScan" style="flex:0 0 auto">📷 Сканировать</button>
+  </div>
+  <div id="pvzReceiveUnits" style="margin-bottom:12px"></div>
+  <button class="btn ok" id="pvzReceiveFinish">Завершить приёмку</button>
 </div></div>
 
 <div id="returnModal" class="modal"><div class="modal-body" id="returnModalBody"></div></div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="scanner.js"></script>
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyBlZ5ZtyTXgtXxSJAx1jOxwhTrzlHRJmo",
@@ -129,7 +138,7 @@ function statusClass(s){
   return 'transit';
 }
 
-const state={pvzId:null,pvz:null,orders:{},tab:'incoming',scanOrder:null};
+const state={pvzId:null,pvz:null,orders:{},tab:'receive',receive:null,issue:null};
 let unsubPvz=null,unsubIdx=null;
 
 function loginRender(){
@@ -170,37 +179,84 @@ function initPvz(){
   };
   iRef.on('value',iCb);unsubIdx=()=>iRef.off('value',iCb);
 }
+
+/* Генерация случайной ячейки 1..350, не занятой (статус ready) */
+function genCell(){
+  const occupied=new Set();
+  for(const o of Object.values(state.orders)){
+    if(o&&o.status==='ready'&&o.cell)occupied.add(Number(o.cell));
+  }
+  for(let i=0;i<300;i++){
+    const n=Math.floor(Math.random()*350)+1;
+    if(!occupied.has(n))return n;
+  }
+  return Math.floor(Math.random()*350)+1;
+}
+
 function render(){
   if(!state.pvzId||!state.pvz){loginRender();return;}
-  const incoming=Object.entries(state.orders).filter(([,o])=>['sc_pending','transit','pending'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts);
+  const incoming=Object.entries(state.orders).filter(([,o])=>o.status==='transit').sort(([,a],[,b])=>b.ts-a.ts);
   const ready=Object.entries(state.orders).filter(([,o])=>o.status==='ready').sort(([,a],[,b])=>b.ts-a.ts);
-  const issued=Object.entries(state.orders).filter(([,o])=>['issued','returned','partially_returned'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts).slice(0,50);
+  const history=Object.entries(state.orders).filter(([,o])=>['issued','returned','partially_returned'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts).slice(0,50);
+
   const tabs=[
-    {id:'incoming',label:`Приёмка (${incoming.length})`},
-    {id:'ready',label:`Готовы (${ready.length})`},
-    {id:'issued',label:'История'}
+    {id:'receive',label:`Приёмка (${incoming.length})`},
+    {id:'issue',label:`Выдача (${ready.length})`},
+    {id:'history',label:'История'}
   ];
-  let entries=[];
-  if(state.tab==='incoming')entries=incoming;
-  if(state.tab==='ready')entries=ready;
-  if(state.tab==='issued')entries=issued;
-  const content=!entries.length?'<div class="empty">Нет заказов</div>':entries.map(([id,o])=>{
-    const st=statusClass(o.status);
-    const canReturn = (o.status==='ready')||(o.status==='issued')||(o.status==='partially_returned');
-    return`<div class="order">
-      <div class="order-head">
-        <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
-        <span class="badge ${st}">${statusLabel(o.status)}</span>
+
+  let content='';
+  if(state.tab==='receive'){
+    content=`<h2>Приёмка коробок</h2>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <input id="receiveBoxInput" class="input" style="margin-bottom:0" placeholder="Код коробки (box…)" autocomplete="off"/>
+        <button class="btn small blue" id="receiveBoxScan" style="flex:0 0 auto">📷 Сканировать</button>
       </div>
-      <div class="muted small">Код: <b>${esc(o.code6||'')}</b> · Коробка: ${esc(o.boxCode||'—')}</div>
-      <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
-      <div class="row-btns">
-        ${state.tab==='incoming'?`<button class="btn small blue" data-scanbox="${id}">📷 Принять (скан штук)</button>`:''}
-        ${state.tab==='ready'?`<button class="btn small ok" data-issue="${id}">Выдать</button>`:''}
-        ${canReturn?`<button class="btn small warn" data-return="${id}">↩ Возврат</button>`:''}
+      <div class="muted small" style="margin-bottom:10px">Отсканируйте коробку из СЦ — откроется приёмка товаров</div>
+      ${!incoming.length?'<div class="empty">Нет коробок в пути</div>':incoming.map(([id,o])=>{
+        const st=statusClass(o.status);
+        return`<div class="order">
+          <div class="order-head">
+            <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
+            <span class="badge ${st}">${statusLabel(o.status)}</span>
+          </div>
+          <div class="muted small">Код: <b>${esc(o.code6||'')}</b> · Коробка: <b>${esc(o.boxCode||'—')}</b></div>
+          <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
+          <div class="row-btns">
+            <button class="btn small blue" data-receive="${id}">📷 Принять коробку</button>
+          </div>
+        </div>`;
+      }).join('')}`;
+  }
+
+  if(state.tab==='issue'){
+    content=`<h2>Выдача клиенту</h2>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <input id="issueQrInput" class="input" style="margin-bottom:0" placeholder="QR клиента или 6-значный код" autocomplete="off"/>
+        <button class="btn small blue" id="issueQrScan" style="flex:0 0 auto">📷 Сканировать</button>
       </div>
-    </div>`;
-  }).join('');
+      <div class="muted small" style="margin-bottom:12px">Отсканируйте QR из приложения клиента (mkt:…) или введите 6 цифр</div>
+      ${state.issue?renderIssueBlock():`<div class="empty">Отсканируйте QR клиента</div>`}`;
+  }
+
+  if(state.tab==='history'){
+    content=`<h2>История</h2>`+(!history.length?'<div class="empty">Нет заказов</div>':history.map(([id,o])=>{
+      const st=statusClass(o.status);
+      const canReturn=o.status==='issued'||o.status==='partially_returned';
+      return`<div class="order">
+        <div class="order-head">
+          <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
+          <span class="badge ${st}">${statusLabel(o.status)}</span>
+        </div>
+        <div class="muted small">Код: <b>${esc(o.code6||'')}</b> · Коробка: ${esc(o.boxCode||'—')}</div>
+        <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
+        <div class="row-btns">
+          ${canReturn?`<button class="btn small warn" data-return="${id}">↩ Возврат</button>`:''}
+        </div>
+      </div>`;
+    }).join(''));
+  }
+
   document.getElementById('root').innerHTML=`
     <div class="header">
       <div class="logo-sm">Курсив <span>Маркет</span></div>
@@ -211,6 +267,7 @@ function render(){
     </div>
     <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}</div>
     <div class="content">${content}</div>`;
+
   const lg=document.getElementById('btnLogout');
   if(lg)lg.onclick=()=>{
     localStorage.removeItem('mkt_pvz_login');
@@ -218,32 +275,105 @@ function render(){
     state.pvzId=null;state.pvz=null;
     loginRender();
   };
+
+  // Приёмка: сканер коробки
+  const rb=document.getElementById('receiveBoxScan');
+  if(rb)rb.onclick=()=>{
+    openScanner('Сканировать коробку','Наведите камеру на QR коробки или введите код',code=>{
+      processReceiveBox(code.trim());
+      closeScanner();
+    });
+  };
+  const rbi=document.getElementById('receiveBoxInput');
+  if(rbi)rbi.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();processReceiveBox(e.target.value.trim());e.target.value='';}
+  });
+
+  // Выдача: сканер QR клиента
+  const iq=document.getElementById('issueQrScan');
+  if(iq)iq.onclick=()=>{
+    openScanner('Сканировать QR клиента','QR из приложения клиента или 6-значный код',code=>{
+      processIssueCode(code.trim());
+      closeScanner();
+    });
+  };
+  const iqi=document.getElementById('issueQrInput');
+  if(iqi)iqi.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();processIssueCode(e.target.value.trim());e.target.value='';}
+  });
+
+  // Выдача: скан товара
+  const isu=document.getElementById('issueUnitScan');
+  if(isu)isu.onclick=()=>{
+    openScanner('Сканировать товар','Наведите камеру на QR товара или введите код',code=>{
+      applyIssueScan(code);
+    });
+  };
+  const isui=document.getElementById('issueUnitInput');
+  if(isui)isui.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();applyIssueScan(e.target.value);e.target.value='';}
+  });
 }
 
-/* ---------- СКАН ШТУК (одно сканирование = одна штука) ---------- */
-let lastScan={qr:'',ts:0};
-const SCAN_CD=300;
-
-async function openScanUnits(orderId){
+/* ---------- ПРИЁМКА КОРОБКИ В ПВЗ ---------- */
+async function processReceiveBox(code){
+  if(!code)return;
+  let orderId=null;
+  const idxSnap=await db.ref('boxIndex/'+code).once('value');
+  if(idxSnap.exists()){
+    const oid=idxSnap.val().orderId;
+    const o=state.orders[oid];
+    if(o&&o.pvzId===state.pvzId)orderId=oid;
+  }
+  if(!orderId){
+    for(const[id,o]of Object.entries(state.orders)){
+      if(o.boxCode===code&&o.pvzId===state.pvzId){orderId=id;break;}
+    }
+  }
+  if(!orderId){
+    const hist=await db.ref('boxHistory/'+code).once('value');
+    if(hist.exists()){
+      const ids=Object.keys(hist.val()||{}).reverse();
+      for(const id of ids){
+        const o=state.orders[id];
+        if(o&&o.pvzId===state.pvzId&&(o.status==='transit'||o.status==='sc_pending')){orderId=id;break;}
+      }
+    }
+  }
+  if(!orderId){toast('Заказ для этой коробки не найден в вашем ПВЗ','err');return;}
   const o=state.orders[orderId];
-  if(!o)return;
-  const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
-  const order=oSnap.val()||{};
-  state.scanOrder={orderId,phone:o.phone,order,code6:o.code6};
-  renderScanModal();
-  openModal('scanUnitsModal');
-  setTimeout(()=>document.getElementById('unitInput').focus(),100);
+  if(o.status==='ready'){toast('Коробка уже принята','err');return;}
+  if(o.status==='issued'||o.status==='returned'||o.status==='partially_returned'){toast('Заказ уже обработан','err');return;}
+  if(o.status!=='transit'){toast('Коробка ещё не отправлена из СЦ (статус: '+statusLabel(o.status)+')','err');return;}
+  openPvzReceive(orderId);
 }
-function renderScanModal(){
-  const s=state.scanOrder;
-  if(!s)return;
-  const units=s.order.units||[];
+
+async function openPvzReceive(orderId){
+  const idx=state.orders[orderId];
+  if(!idx)return;
+  const snap=await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
+  const order=snap.val()||{};
+  let cell=order.cell||idx.cell||0;
+  if(!cell)cell=genCell();
+  state.receive={orderId,phone:idx.phone,order,cell};
+  document.getElementById('pvzReceiveInfo').innerHTML=
+    `<b>Заказ ${esc(order.code6||idx.code6||'')}</b> · ${esc(idx.phone)}`;
+  document.getElementById('pvzReceiveCell').textContent='Ячейка: '+cell;
+  document.getElementById('pvzReceiveUnitInput').value='';
+  renderPvzReceive();
+  openModal('pvzReceiveModal');
+  setTimeout(()=>document.getElementById('pvzReceiveUnitInput').focus(),100);
+}
+function renderPvzReceive(){
+  const r=state.receive;
+  if(!r)return;
+  const units=r.order.units||[];
   const done=units.filter(u=>u&&u.pvzScannedAt).length;
   const total=units.length;
-  document.getElementById('scanTarget').innerHTML=
-    `<b>Заказ ${esc(s.code6||'')}</b> · ${esc(s.phone)}<br>Отсканировано: <b>${done}/${total}</b>`;
-  document.getElementById('scanProg').style.width=(total?Math.round(done/total*100):0)+'%';
-  document.getElementById('unitList').innerHTML=units.length?units.map(u=>{
+  document.getElementById('pvzReceiveProg').style.width=(total?Math.round(done/total*100):0)+'%';
+  document.getElementById('pvzReceiveTarget').innerHTML=
+    `Отсканировано: <b>${done}/${total}</b>`;
+  document.getElementById('pvzReceiveUnits').innerHTML=units.length?units.map(u=>{
     const ok=u&&u.pvzScannedAt;
     return`<div class="unit-row">
       <span>${ok?'✅':'⬜'} ${esc(u.name||'—')}</span>
@@ -251,75 +381,197 @@ function renderScanModal(){
     </div>`;
   }).join(''):'<div class="muted small">В заказе нет штук</div>';
 }
-async function applyUnitScan(){
-  const s=state.scanOrder;
-  if(!s)return;
-  const inp=document.getElementById('unitInput');
-  const qr=inp.value.trim();
+async function savePvzUnits(){
+  const r=state.receive;
+  if(!r)return;
+  await db.ref('users/'+r.phone+'/orders/'+r.orderId+'/units').set(r.order.units||[]);
+}
+async function applyPvzReceiveScan(qr){
+  const r=state.receive;
+  if(!r)return;
+  qr=String(qr||'').trim();
   if(!qr)return;
-  const now=Date.now();
-  if(qr===lastScan.qr&&now-lastScan.ts<SCAN_CD){inp.value='';return;}
-  lastScan={qr,ts:now};
-
-  const unitsRef=db.ref('users/'+s.phone+'/orders/'+s.orderId+'/units');
+  const units=r.order.units||[];
   let hit=null;
-  await unitsRef.transaction(units=>{
-    hit=null;
-    if(!units)return units;
-    for(let i=0;i<units.length;i++){
-      const u=units[i];
-      if(u&&u.qr===qr&&!u.pvzScannedAt){
-        u.pvzScannedAt=now;
-        hit={name:u.name,index:i};
-        break;
-      }
+  for(let i=0;i<units.length;i++){
+    const u=units[i];
+    if(u&&u.qr===qr&&!u.pvzScannedAt){
+      u.pvzScannedAt=Date.now();
+      hit=u;break;
     }
-    return units;
-  });
-  inp.value='';
-
-  if(!hit){toast('Не найдено или уже отсканировано: '+qr,'err');return;}
-
-  const freshSnap=await db.ref('users/'+s.phone+'/orders/'+s.orderId+'/units').once('value');
-  const units=freshSnap.val()||[];
-  const done=units.filter(u=>u&&u.pvzScannedAt).length;
-  const total=units.length;
-  s.order.units=units;
-  renderScanModal();
-
-  if(done===total){
-    const updates={};
-    updates['users/'+s.phone+'/orders/'+s.orderId+'/status']='ready';
-    updates['orderIndex/'+s.orderId+'/status']='ready';
-    if(s.code6)updates['codeIndex/'+s.code6+'/status']='ready';
-    const o=state.orders[s.orderId];
-    if(o&&o.boxCode)updates['boxIndex/'+o.boxCode+'/status']='ready';
-    await db.ref().update(updates);
-    toast(`✅ ${hit.name}: ${done}/${total} — готов к выдаче`,'ok');
-    setTimeout(()=>closeModal('scanUnitsModal'),700);
-  }else{
-    toast(`✅ ${hit.name}: ${done}/${total}`,'ok');
   }
+  if(!hit){toast('Не найдено или уже отсканировано: '+qr,'err');return;}
+  await savePvzUnits();
+  renderPvzReceive();
+  const done=units.filter(u=>u&&u.pvzScannedAt).length;
+  toast(`✅ ${hit.name||'Товар'}: ${done}/${units.length}`,'ok');
 }
-document.getElementById('btnUnitAdd').onclick=applyUnitScan;
-document.getElementById('unitInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyUnitScan();});
-
-/* ---------- ВЫДАЧА ---------- */
-async function issueOrder(orderId){
-  const o=state.orders[orderId];
-  if(!o)return;
-  if(!confirm('Выдать заказ '+o.code6+'?'))return;
+async function finishPvzReceive(){
+  const r=state.receive;
+  if(!r)return;
+  const units=r.order.units||[];
+  const done=units.filter(u=>u&&u.pvzScannedAt).length;
+  if(done<units.length){
+    if(!confirm(`Отсканировано ${done} из ${units.length}. Завершить приёмку?`))return;
+  }
+  const now=Date.now();
   const updates={};
-  updates['users/'+o.phone+'/orders/'+orderId+'/status']='issued';
-  updates['users/'+o.phone+'/orders/'+orderId+'/issuedAt']=Date.now();
-  updates['orderIndex/'+orderId+'/status']='issued';
-  if(o.code6)updates['codeIndex/'+o.code6+'/status']='issued';
-  if(o.boxCode)updates['boxIndex/'+o.boxCode+'/status']='issued';
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/units']=units;
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/cell']=r.cell;
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/status']='ready';
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/pvzReceivedAt']=now;
+  updates['orderIndex/'+r.orderId+'/status']='ready';
+  updates['orderIndex/'+r.orderId+'/cell']=r.cell;
+  if(r.order.code6)updates['codeIndex/'+r.order.code6+'/status']='ready';
+  if(r.order.boxCode)updates['boxIndex/'+r.order.boxCode+'/status']='ready';
   await db.ref().update(updates);
-  toast('Заказ выдан','ok');
+  toast('Приёмка завершена. Ячейка: '+r.cell,'ok');
+  closeModal('pvzReceiveModal');
+  state.receive=null;
 }
 
-/* ---------- ВОЗВРАТ (выбор одной или нескольких штук) ---------- */
+/* ---------- ВЫДАЧА КЛИЕНТУ ---------- */
+function renderIssueBlock(){
+  const iss=state.issue;
+  if(!iss)return'';
+  const units=iss.order.units||[];
+  const cell=iss.order.cell||iss.idx.cell||'—';
+  const issued=units.filter(u=>u&&u.issuedScannedAt).length;
+  const refused=units.filter(u=>u&&u.refusedAt).length;
+  const total=units.length;
+  const rows=units.map((u,i)=>{
+    const isIssued=u&&u.issuedScannedAt;
+    const isRefused=u&&u.refusedAt;
+    let mark='⬜';
+    if(isIssued)mark='✅';
+    else if(isRefused)mark='❌';
+    let btn='';
+    if(!isIssued){
+      btn=isRefused
+        ? `<button class="btn small ghost" data-unrefuse="${i}">Вернуть</button>`
+        : `<button class="btn small err" data-refuse="${i}">Отказ</button>`;
+    }
+    return`<div class="unit-row">
+      <span>${mark} ${esc(u.name||'—')} <span class="muted">${esc(u.qr||'')}</span></span>
+      ${btn}
+    </div>`;
+  }).join('');
+  return`
+    <div class="cell-big">№ ячейки: ${esc(String(cell))}</div>
+    <div class="muted small" style="margin-bottom:6px">
+      Заказ <b>${esc(iss.order.code6||'')}</b> · Клиент ${esc(iss.phone)}
+    </div>
+    <div class="prog"><div style="width:${total?Math.round((issued+refused)/total*100):0}%"></div></div>
+    <div class="muted small" style="margin-bottom:10px">
+      Выдано: <b>${issued}</b> · Отказ: <b>${refused}</b> · Всего: <b>${total}</b>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <input id="issueUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off"/>
+      <button class="btn small blue" id="issueUnitScan" style="flex:0 0 auto">📷 Сканировать</button>
+    </div>
+    <div style="margin-bottom:12px">${rows}</div>
+    <button class="btn ok" id="issueFinish">Завершить выдачу</button>
+    <button class="btn ghost" id="issueCancel" style="margin-top:6px">Отмена</button>
+  `;
+}
+
+async function processIssueCode(code){
+  if(!code)return;
+  let orderId=null;
+  if(code.startsWith('mkt:'))orderId=code.slice(4);
+  else if(/^\d{6}$/.test(code)){
+    const s=await db.ref('codeIndex/'+code).once('value');
+    if(s.exists())orderId=s.val().orderId;
+  }else if(state.orders[code])orderId=code;
+  if(!orderId){toast('Заказ не найден по коду: '+code,'err');return;}
+  let idx=state.orders[orderId];
+  if(!idx){
+    const s=await db.ref('orderIndex/'+orderId).once('value');
+    if(s.exists())idx=s.val();
+  }
+  if(!idx||idx.pvzId!==state.pvzId){toast('Заказ не относится к вашему ПВЗ','err');return;}
+  if(['issued','returned','partially_returned'].includes(idx.status)){toast('Заказ уже обработан','err');return;}
+  if(idx.status!=='ready'){toast('Заказ ещё не принят в ПВЗ (статус: '+statusLabel(idx.status)+')','err');return;}
+  const snap=await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
+  const order=snap.val()||{};
+  state.issue={orderId,phone:idx.phone,idx,order};
+  render();
+}
+
+async function applyIssueScan(qr){
+  const iss=state.issue;
+  if(!iss)return;
+  qr=String(qr||'').trim();
+  if(!qr)return;
+  const units=iss.order.units||[];
+  let hit=null;
+  for(let i=0;i<units.length;i++){
+    const u=units[i];
+    if(u&&u.qr===qr&&!u.issuedScannedAt&&!u.refusedAt){
+      u.issuedScannedAt=Date.now();
+      hit=u;break;
+    }
+  }
+  if(!hit){toast('Не найдено или уже обработано: '+qr,'err');return;}
+  await db.ref('users/'+iss.phone+'/orders/'+iss.orderId+'/units').set(units);
+  render();
+  toast(`✅ ${hit.name||'Товар'} выдан`,'ok');
+}
+
+function toggleRefuse(index){
+  const iss=state.issue;
+  if(!iss)return;
+  const units=iss.order.units||[];
+  const u=units[index];
+  if(!u||u.issuedScannedAt)return;
+  if(u.refusedAt)delete u.refusedAt;
+  else u.refusedAt=Date.now();
+  db.ref('users/'+iss.phone+'/orders/'+iss.orderId+'/units').set(units).then(render);
+}
+
+async function finishIssue(){
+  const iss=state.issue;
+  if(!iss)return;
+  const units=iss.order.units||[];
+  const unprocessed=units.filter(u=>u&&!u.issuedScannedAt&&!u.refusedAt).length;
+  if(unprocessed>0){
+    if(!confirm(`Осталось необработанных товаров: ${unprocessed}. Завершить выдачу?`))return;
+  }
+  const issuedUnits=[],refusedUnits=[];
+  units.forEach((u,i)=>{
+    if(!u)return;
+    if(u.issuedScannedAt)issuedUnits.push(i);
+    if(u.refusedAt)refusedUnits.push(i);
+  });
+  const hasRefused=refusedUnits.length>0;
+  const status=hasRefused?(issuedUnits.length?'partially_returned':'returned'):'issued';
+  const now=Date.now();
+  const updates={};
+  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/units']=units;
+  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/status']=status;
+  updates['orderIndex/'+iss.orderId+'/status']=status;
+  if(iss.order.code6)updates['codeIndex/'+iss.order.code6+'/status']=status;
+  if(iss.order.boxCode)updates['boxIndex/'+iss.order.boxCode+'/status']=status;
+  if(issuedUnits.length)updates['users/'+iss.phone+'/orders/'+iss.orderId+'/issuedAt']=now;
+  if(hasRefused){
+    const productIds=Array.from(new Set(refusedUnits.map(i=>units[i]&&units[i].productId).filter(Boolean)));
+    updates['users/'+iss.phone+'/orders/'+iss.orderId+'/return']={
+      reason:'Отказ при получении',
+      items:productIds,
+      units:refusedUnits,
+      status:'pending',
+      ts:now,
+      refusedAt:now
+    };
+    updates['orderIndex/'+iss.orderId+'/returnRequested']=true;
+  }
+  await db.ref().update(updates);
+  toast(hasRefused?'Выдача завершена. Оформлен возврат по отказу':'Заказ выдан','ok');
+  state.issue=null;
+  render();
+}
+
+/* ---------- РУЧНОЙ ВОЗВРАТ ИЗ ИСТОРИИ ---------- */
 async function openReturn(orderId){
   const o=state.orders[orderId];
   if(!o)return;
@@ -328,31 +580,20 @@ async function openReturn(orderId){
   const units=order.units||[];
   const ret=order.return||null;
   const returnedUnits=(ret&&Array.isArray(ret.units))?ret.units:[];
-
-  let preselected=[];
-  if(ret&&ret.status==='pending'&&Array.isArray(ret.items)&&ret.items.length&&!returnedUnits.length){
-    units.forEach((u,i)=>{if(u&&ret.items.includes(u.productId))preselected.push(i);});
-  }
-
   const body=document.getElementById('returnModalBody');
   if(!units.length){
     body.innerHTML=`<div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
       <div class="muted small">В заказе нет штук</div>`;
-    openModal('returnModal');
-    return;
+    openModal('returnModal');return;
   }
-
   const listHtml=units.map((u,i)=>{
     const done=returnedUnits.includes(i);
-    const checked=(done||preselected.includes(i))?'checked':'';
-    const disabled=done?'disabled':'';
     return`<label class="check-row">
-      <input type="checkbox" data-ret-unit="${i}" ${checked} ${disabled}/>
+      <input type="checkbox" data-ret-unit="${i}" ${done?'checked':''} ${done?'disabled':''}/>
       <span style="flex:1;font-size:13px">${esc(u.name||'Товар')}</span>
       <span class="muted small">${esc(u.qr||'')}</span>
     </label>`;
   }).join('');
-
   body.innerHTML=`
     <div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
     <p class="muted small" style="margin:0 0 10px">Отметьте товары, которые возвращает клиент</p>
@@ -368,30 +609,22 @@ async function openReturn(orderId){
     </select>
     <button class="btn ok" id="btnReturnConfirm">Подтвердить возврат</button>
   `;
-
   if(ret&&ret.reason){
     const sel=document.getElementById('returnReason');
     if([...sel.options].some(opt=>opt.value===ret.reason))sel.value=ret.reason;
   }
-
   document.getElementById('btnReturnConfirm').onclick=async()=>{
     const selected=Array.from(body.querySelectorAll('[data-ret-unit]:checked'))
-      .filter(c=>!c.disabled)
-      .map(c=>Number(c.dataset.retUnit));
+      .filter(c=>!c.disabled).map(c=>Number(c.dataset.retUnit));
     const allSelected=Array.from(new Set([...returnedUnits,...selected]));
-    if(!selected.length&&!returnedUnits.length){toast('Выберите хотя бы один товар','err');return;}
+    if(!allSelected.length){toast('Выберите хотя бы один товар','err');return;}
     const reason=document.getElementById('returnReason').value||(ret&&ret.reason)||'Возврат в ПВЗ';
     const productIds=Array.from(new Set(allSelected.map(i=>units[i]&&units[i].productId).filter(Boolean)));
     const full=allSelected.length>=units.length;
     const newStatus=full?'returned':'partially_returned';
     const updates={};
     updates['users/'+o.phone+'/orders/'+orderId+'/return']={
-      reason,
-      items:productIds,
-      units:allSelected,
-      status:'done',
-      doneAt:Date.now(),
-      ts:(ret&&ret.ts)||Date.now()
+      reason,items:productIds,units:allSelected,status:'done',doneAt:Date.now(),ts:(ret&&ret.ts)||Date.now()
     };
     updates['users/'+o.phone+'/orders/'+orderId+'/status']=newStatus;
     updates['orderIndex/'+orderId+'/status']=newStatus;
@@ -401,22 +634,35 @@ async function openReturn(orderId){
     toast('Возврат оформлен','ok');
     closeModal('returnModal');
   };
-
   openModal('returnModal');
 }
 
 /* ---------- ОБРАБОТЧИКИ ---------- */
+document.getElementById('pvzReceiveUnitScan').onclick=()=>{
+  openScanner('Сканировать товар','Наведите камеру на QR товара или введите код',code=>{
+    applyPvzReceiveScan(code);
+  });
+};
+document.getElementById('pvzReceiveUnitInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();applyPvzReceiveScan(e.target.value);e.target.value='';}
+});
+document.getElementById('pvzReceiveFinish').onclick=finishPvzReceive;
+
 document.addEventListener('click',async(e)=>{
   const cl=e.target.closest('[data-close]');
   if(cl){closeModal(cl.dataset.close);return;}
   const tab=e.target.closest('[data-tab]');
   if(tab){state.tab=tab.dataset.tab;render();return;}
-  const sc=e.target.closest('[data-scanbox]');
-  if(sc){openScanUnits(sc.dataset.scanbox);return;}
-  const iss=e.target.closest('[data-issue]');
-  if(iss){issueOrder(iss.dataset.issue);return;}
+  const rv=e.target.closest('[data-receive]');
+  if(rv){openPvzReceive(rv.dataset.receive);return;}
   const rt=e.target.closest('[data-return]');
   if(rt){openReturn(rt.dataset.return);return;}
+  const rf=e.target.closest('[data-refuse]');
+  if(rf){toggleRefuse(Number(rf.dataset.refuse));return;}
+  const urf=e.target.closest('[data-unrefuse]');
+  if(urf){toggleRefuse(Number(urf.dataset.unrefuse));return;}
+  if(e.target.id==='issueFinish'){finishIssue();return;}
+  if(e.target.id==='issueCancel'){state.issue=null;render();return;}
 });
 
 /* ---------- BOOT ---------- */
