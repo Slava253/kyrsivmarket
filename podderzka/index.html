@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#1a1a2e" />
-  <title>Поддержка — SC PWA</title>
+  <meta name="theme-color" content="#9b59b6" />
+  <title>Курсив Маркет — Поддержка</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="common.js"></script>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <script src="../shared/common.js"></script>
 </head>
 <body data-role="podderzka">
   <header class="topbar">
     <div class="left">
-      <span class="badge" id="role-badge">Поддержка</span>
+      <div class="brand">Курсив Маркет<small>Поддержка</small></div>
     </div>
     <div class="right">
       <span id="net-status" class="net online">● online</span>
-      <a class="nav-link" href="index.html">← Назад</a>
+      <a class="nav-link" href="../index.html">← Все</a>
     </div>
   </header>
 
@@ -45,14 +45,10 @@
   <script>
     setRole('podderzka');
 
-    /* ---- Чат ---- */
     function renderChat() {
       const box = document.getElementById('chat-messages');
       const chat = getChat();
-      if (!chat.length) {
-        box.innerHTML = '<p class="muted">Сообщений пока нет.</p>';
-        return;
-      }
+      if (!chat.length) { box.innerHTML = '<p class="muted">Сообщений пока нет.</p>'; return; }
       box.innerHTML = chat.map(m => {
         const mine = m.from === 'podderzka';
         const time = new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
@@ -77,14 +73,12 @@
       if (e.key === 'Enter') send();
     });
 
-    /* ---- Быстрые ответы (кнопки) ---- */
     function renderQuickBar() {
       const bar = document.getElementById('quick-bar');
       const qrs = getQuickReplies();
       bar.innerHTML = qrs.map(q =>
         `<button class="quick-btn" data-id="${esc(q.id)}">${esc(q.label)}</button>`
       ).join('');
-
       bar.querySelectorAll('.quick-btn').forEach(btn => {
         btn.onclick = () => {
           const q = qrs.find(x => x.id === btn.dataset.id);
@@ -95,14 +89,10 @@
       });
     }
 
-    /* ---- Менеджер шаблонов ---- */
     function renderManager() {
       const mgr = document.getElementById('qr-manager');
       const qrs = getQuickReplies();
-      if (!qrs.length) {
-        mgr.innerHTML = '<p class="muted">Шаблонов нет.</p>';
-        return;
-      }
+      if (!qrs.length) { mgr.innerHTML = '<p class="muted">Шаблонов нет.</p>'; return; }
       mgr.innerHTML = qrs.map(q => `
         <div class="box-row">
           <div class="box-top">
@@ -112,7 +102,6 @@
           <div class="muted" style="font-size:13px;">${esc(q.text)}</div>
         </div>
       `).join('');
-
       mgr.querySelectorAll('[data-del]').forEach(btn => {
         btn.onclick = () => {
           const list = getQuickReplies().filter(x => x.id !== btn.dataset.del);
@@ -140,11 +129,16 @@
     renderChat();
     renderQuickBar();
     renderManager();
-
     subscribe(msg => {
       if (msg.type === 'chat') renderChat();
       if (msg.type === 'quickReplies') { renderQuickBar(); renderManager(); }
     });
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('../sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
