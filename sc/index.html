@@ -1,139 +1,377 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#e74c3c" />
-  <title>Курсив Маркет — СЦ</title>
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="../shared/styles.css" />
-  <script src="../shared/common.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<meta name="theme-color" content="#0b1020"/>
+<title>Курсив Маркет — СЦ</title>
+<style>
+:root{--bg:#0b1020;--card:#141b33;--card2:#1b2444;--text:#e8ecff;--muted:#8b95c2;
+  --accent:#5b7cff;--accent2:#7c5bff;--ok:#25d18a;--err:#ff5b6e;--warn:#ffc107;
+  --blue:#5b9cff;--orange:#ff8a00;--border:#26305a}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:radial-gradient(1200px 800px at 20% -10%, #1a2350, #0b1020 60%);
+  color:var(--text);min-height:100vh;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border)}
+.logo-sm{font-weight:700}
+.logo-sm span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px;border-bottom:1px solid var(--border);
+  position:sticky;top:0;background:rgba(11,16,32,.9);backdrop-filter:blur(10px);z-index:10}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--border);
+  color:var(--muted);white-space:nowrap;cursor:pointer;font-size:14px;font-family:inherit}
+.tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
+.content{padding:16px;flex:1;padding-bottom:40px}
+h2{font-size:20px;margin:0 0 12px}
+.muted{color:var(--muted)} .small{font-size:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px}
+.input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--border);
+  background:#0f1530;color:var(--text);font-size:15px;margin-bottom:10px;font-family:inherit;outline:none}
+.input:focus{border-color:var(--accent)}
+.btn{width:100%;padding:13px;border-radius:12px;border:none;cursor:pointer;font-size:15px;font-weight:600;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-family:inherit;transition:transform .1s;margin-bottom:8px}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn.small{width:auto;padding:8px 14px;font-size:13px;border-radius:10px;margin:0}
+.btn.ok{background:var(--ok)} .btn.blue{background:linear-gradient(135deg,#4b8cff,#6b6bff)}
+.btn.warn{background:var(--warn);color:#000} .btn.err{background:var(--err)}
+.login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.panel{width:100%;max-width:400px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px}
+.brand{text-align:center;margin-bottom:20px}
+.logo{width:56px;height:56px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));margin-bottom:10px}
+.err{color:var(--err);font-size:13px;min-height:18px;margin-bottom:8px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.order{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+.order-head{display:flex;justify-content:space-between;margin-bottom:8px;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge.transit{background:rgba(91,156,255,.15);color:var(--blue)}
+.badge.ready{background:rgba(37,209,138,.15);color:var(--ok)}
+.badge.issued{background:rgba(139,149,194,.15);color:var(--muted)}
+.badge.returned{background:rgba(255,138,0,.15);color:var(--orange)}
+.badge.sc{background:rgba(255,193,7,.15);color:var(--warn)}
+.badge.courier{background:rgba(124,91,255,.15);color:var(--accent2)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);z-index:1000;
+  display:none;align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modal-body{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;
+  width:100%;max-width:460px;max-height:92vh;overflow-y:auto}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.modal-head b{font-size:17px}
+.close-btn{background:transparent;border:1px solid var(--border);color:var(--muted);width:32px;height:32px;
+  border-radius:10px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:12px;
+  background:var(--card2);border:1px solid var(--border);font-size:14px;z-index:9999;max-width:90vw}
+.toast.ok{border-color:var(--ok)} .toast.err{border-color:var(--err)}
+.qr-box{background:#fff;padding:14px;border-radius:16px;display:flex;justify-content:center;margin:14px 0}
+.code-box{font-size:24px;font-weight:800;letter-spacing:3px;text-align:center;color:#a5b8ff;
+  font-family:monospace;padding:14px;background:#0a1024;border-radius:14px;border:1px dashed var(--border);margin-bottom:14px}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style>
 </head>
-<body data-role="sc">
-  <header class="topbar">
-    <div class="left">
-      <div class="brand">Курсив Маркет<small>Сервисный центр</small></div>
+<body>
+<div class="wrap" id="root"></div>
+
+<div id="boxChangeModal" class="modal"><div class="modal-body">
+  <div class="modal-head"><b>QR коробки</b><button class="close-btn" data-close="boxChangeModal">✕</button></div>
+  <div class="muted small" id="boxChangeOld" style="margin-bottom:8px"></div>
+  <input id="boxChangeInput" class="input" placeholder="Новый код коробки" autocomplete="off"/>
+  <button class="btn blue" id="boxChangeGen">Сгенерировать новый код</button>
+  <button class="btn ok" id="boxChangeSave">Сохранить</button>
+</div></div>
+
+<div id="scanModal" class="modal"><div class="modal-body">
+  <div class="modal-head"><b>Сканирование штук</b><button class="close-btn" data-close="scanModal">✕</button></div>
+  <div id="scanTarget" class="muted small" style="margin-bottom:10px"></div>
+  <input id="scanInput" class="input" placeholder="QR товара (prod…)" autocomplete="off"/>
+  <button class="btn ok" id="btnScanApply">Применить</button>
+</div></div>
+
+<div id="boxQrModal" class="modal"><div class="modal-body">
+  <div class="modal-head"><b>QR коробки</b><button class="close-btn" data-close="boxQrModal">✕</button></div>
+  <div class="qr-box"><canvas id="boxQrCanvas"></canvas></div>
+  <div class="code-box" id="boxQrCode" style="font-size:18px;letter-spacing:1px">box000000000</div>
+</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBlZ5ZtyTXgtXxSJAx1jOxwhTrzlHRJmo",
+  authDomain: "bk-cashier.firebaseapp.com",
+  databaseURL: "https://bk-cashier-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "bk-cashier",
+  storageBucket: "bk-cashier.firebasestorage.app",
+  messagingSenderId: "385000840969",
+  appId: "1:385000840969:web:1ec8d09176b6551dc0fdd8"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+db.goOnline();
+
+const fmt = n => new Intl.NumberFormat('ru-RU').format(Number(n)||0) + ' ₽';
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m,t){const e=document.createElement('div');e.className='toast '+(t||'');e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2800);}
+function openModal(id){document.getElementById(id).classList.add('show');}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+function safeUnsub(fn){if(fn){try{fn();}catch(e){console.warn(e);}}}
+function statusLabel(s){
+  if(s==='sc_pending')return 'В сортировочном центре';
+  if(s==='pending'||s==='transit')return 'В пути';
+  if(s==='ready')return 'Готов к выдаче';
+  if(s==='issued')return 'Выдан';
+  if(s==='returned')return 'Возвращён';
+  if(s==='partially_returned')return 'Частичный возврат';
+  if(s==='courier_pvz')return 'Едет забирать';
+  if(s==='courier_going')return 'Выезжает';
+  if(s==='courier_arrived')return 'Приехал';
+  return s||'—';
+}
+function statusClass(s){
+  if(s==='sc_pending')return 'sc';
+  if(s==='pending'||s==='transit')return 'transit';
+  if(s==='ready')return 'ready';
+  if(s==='issued')return 'issued';
+  if(s==='returned'||s==='partially_returned')return 'returned';
+  if(s==='courier_pvz'||s==='courier_going'||s==='courier_arrived')return 'courier';
+  return 'transit';
+}
+
+let scanGuard={code:'',ts:0};
+const SCAN_COOLDOWN=1200;
+async function scanUnitOnce(orderId, phone, qr, stage){
+  stage=stage||'scannedAt';
+  const now=Date.now();
+  if(scanGuard.code===qr&&now-scanGuard.ts<SCAN_COOLDOWN)return{skipped:true};
+  scanGuard={code:qr,ts:now};
+  const unitsRef=db.ref('users/'+phone+'/orders/'+orderId+'/units');
+  let hit=null;
+  await unitsRef.transaction(units=>{
+    hit=null;
+    if(!units)return units;
+    for(let i=0;i<units.length;i++){
+      const u=units[i];
+      if(u&&u.qr===qr&&!u[stage]){
+        u[stage]=now;
+        hit={name:u.name,index:i};
+        break;
+      }
+    }
+    return units;
+  });
+  if(!hit)return{notFound:true};
+  const snap=await unitsRef.once('value');
+  const units=snap.val()||[];
+  const total=units.length;
+  const done=units.filter(u=>u&&u[stage]).length;
+  if(done===total){
+    const idxSnap=await db.ref('orderIndex/'+orderId).once('value');
+    const idx=idxSnap.val()||{};
+    let nextStatus=idx.status||'transit';
+    if(stage==='scannedAt')nextStatus='transit';
+    if(stage==='pvzScannedAt')nextStatus='ready';
+    if(stage==='courierScannedAt'&&idx.deliveryType==='courier')nextStatus='issued';
+    const updates={};
+    updates['users/'+phone+'/orders/'+orderId+'/status']=nextStatus;
+    updates['orderIndex/'+orderId+'/status']=nextStatus;
+    if(idx.code6)updates['codeIndex/'+idx.code6+'/status']=nextStatus;
+    if(idx.boxCode)updates['boxIndex/'+idx.boxCode+'/status']=nextStatus;
+    await db.ref().update(updates);
+  }
+  return{ok:true,name:hit.name,done,total,allDone:done===total};
+}
+
+function genBoxCode(){return 'box'+String(Math.floor(Math.random()*1e9)).padStart(9,'0');}
+async function changeBoxQr(orderId, newCode){
+  newCode=String(newCode||'').trim();
+  if(!newCode)throw new Error('Пустой код');
+  const idxSnap=await db.ref('orderIndex/'+orderId).once('value');
+  const idx=idxSnap.val();
+  if(!idx)throw new Error('Заказ не найден');
+  const oldCode=idx.boxCode||'';
+  if(newCode===oldCode)return;
+  const clash=await db.ref('boxIndex/'+newCode).once('value');
+  if(clash.exists()&&clash.val().orderId!==orderId)throw new Error('Этот QR уже привязан к другой коробке');
+  const updates={};
+  if(oldCode)updates['boxIndex/'+oldCode]=null;
+  updates['boxIndex/'+newCode]={orderId,phone:idx.phone,pvzId:idx.pvzId||'courier'};
+  updates['orderIndex/'+orderId+'/boxCode']=newCode;
+  updates['users/'+idx.phone+'/orders/'+orderId+'/boxCode']=newCode;
+  await db.ref().update(updates);
+}
+function drawQr(canvasId, value){
+  const el=document.getElementById(canvasId);
+  if(!el)return;
+  new QRious({element:el,value:value,size:240,background:'#ffffff',foreground:'#0b1020',level:'M'});
+}
+
+const state={scId:null,sc:null,orderIndex:{},tab:'active',scanOrderId:null,changeOrderId:null};
+let unsubIdx=null,unsubSc=null;
+
+function loginRender(){
+  document.getElementById('root').innerHTML=`
+    <div class="login-wrap"><div class="panel">
+      <div class="brand"><div class="logo">С</div><h1>СЦ</h1></div>
+      <h2>Вход</h2>
+      <p class="muted small">Введите ID СЦ из админки (или отсканируйте QR)</p>
+      <input id="scInput" class="input" placeholder="sc123abc" autocomplete="off"/>
+      <div class="err" id="err"></div>
+      <button class="btn" id="btnLogin">Войти</button>
+    </div></div>`;
+  document.getElementById('btnLogin').onclick=doLogin;
+  document.getElementById('scInput').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+}
+async function doLogin(){
+  let id=document.getElementById('scInput').value.trim().toLowerCase();
+  if(id.startsWith('sc:'))id=id.slice(3);
+  if(!id){document.getElementById('err').textContent='Введите ID';return;}
+  const s=await db.ref('sortingCenters/'+id).once('value');
+  if(!s.exists()){document.getElementById('err').textContent='СЦ не найден';return;}
+  localStorage.setItem('mkt_sc_id',id);
+  state.scId=id;
+  initSc();
+}
+function initSc(){
+  safeUnsub(unsubIdx);safeUnsub(unsubSc);
+  const sRef=db.ref('sortingCenters/'+state.scId);
+  const sCb=s=>{state.sc=s.val()||{};render();};
+  sRef.on('value',sCb);unsubSc=()=>sRef.off('value',sCb);
+  const iRef=db.ref('orderIndex');
+  const iCb=s=>{state.orderIndex=s.val()||{};render();};
+  iRef.on('value',iCb);unsubIdx=()=>iRef.off('value',iCb);
+}
+function render(){
+  if(!state.scId||!state.sc){loginRender();return;}
+  const all=Object.entries(state.orderIndex).sort(([,a],[,b])=>b.ts-a.ts);
+  const scPending=all.filter(([,o])=>o.status==='sc_pending');
+  const inTransit=all.filter(([,o])=>o.status==='transit');
+  const recent=all.slice(0,50);
+  const tabs=[
+    {id:'active',label:`В работе (${scPending.length})`},
+    {id:'transit',label:`В пути (${inTransit.length})`},
+    {id:'all',label:'Все'}
+  ];
+  let entries=[];
+  if(state.tab==='active')entries=scPending;
+  if(state.tab==='transit')entries=inTransit;
+  if(state.tab==='all')entries=recent;
+  const content=!entries.length?'<div class="empty">Нет заказов</div>':entries.map(([id,o])=>{
+    const st=statusClass(o.status);
+    return`<div class="order">
+      <div class="order-head">
+        <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
+        <span class="badge ${st}">${statusLabel(o.status)}</span>
+      </div>
+      <div class="muted small">Код: <b>${esc(o.code6||'')}</b> · Коробка: <b>${esc(o.boxCode||'—')}</b></div>
+      <div class="muted small">Клиент: ${esc(o.phone)} · Ячейка: ${esc(o.cell||'—')}</div>
+      <div class="muted small">${esc(o.pvzName||'—')} · ${esc(o.pvzCity||'')}</div>
+      <div class="row-btns">
+        <button class="btn small blue" data-scanunits="${id}">Скан штук</button>
+        <button class="btn small" data-changebox="${id}">✎ Изменить QR коробки</button>
+        <button class="btn small ghost" data-showboxqr="${id}">Показать QR</button>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('root').innerHTML=`
+    <div class="header">
+      <div class="logo-sm">Курсив <span>Маркет</span></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="muted small">${esc(state.sc.name||state.scId)}</div>
+        <button class="btn small ghost" id="btnLogout">Выйти</button>
+      </div>
     </div>
-    <div class="right">
-      <span id="net-status" class="net online">● online</span>
-      <a class="nav-link" href="../index.html">← Все</a>
-    </div>
-  </header>
-
-  <main class="container">
-    <h2>Сканирование</h2>
-    <div id="reader"></div>
-    <div class="scan-controls">
-      <button class="btn btn-primary" id="btn-start">▶ Сканировать</button>
-      <button class="btn btn-secondary" id="btn-stop" disabled>■ Стоп</button>
-    </div>
-
-    <h2 style="margin-top:24px;">Управление коробками</h2>
-    <button class="btn btn-primary btn-block" id="btn-add" style="margin-bottom:12px;">+ Добавить коробку</button>
-    <div id="box-list"></div>
-  </main>
-
-  <div id="toast" class="toast"></div>
-
-  <script>
-    setRole('sc');
-    const scanner = new QRScanner('reader');
-
-    function renderBoxes() {
-      const boxes = getBoxes();
-      const list = document.getElementById('box-list');
-      if (!boxes.length) { list.innerHTML = '<p class="empty">Коробок нет.</p>'; return; }
-      list.innerHTML = boxes.map((b, i) => `
-        <div class="box-row">
-          <div class="box-top">
-            <span class="box-name">${esc(b.label || b.boxId)}</span>
-            <span class="box-count">${b.scanCount || 0}</span>
-          </div>
-          <div class="box-qr">QR: ${esc(b.qrPayload)}</div>
-          <div class="box-actions">
-            <button class="btn btn-secondary btn-sm" data-edit="${i}">✏️ Изменить QR</button>
-            <button class="btn btn-secondary btn-sm" data-reset="${i}">🔄 Сброс счёта</button>
-            <button class="btn btn-danger btn-sm" data-del="${i}">🗑 Удалить</button>
-          </div>
-        </div>
-      `).join('');
-
-      list.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => editBox(+btn.dataset.edit));
-      list.querySelectorAll('[data-reset]').forEach(btn => btn.onclick = () => resetBox(+btn.dataset.reset));
-      list.querySelectorAll('[data-del]').forEach(btn => btn.onclick = () => deleteBox(+btn.dataset.del));
-    }
-
-    function editBox(i) {
-      const boxes = getBoxes();
-      const b = boxes[i];
-      const newPayload = prompt('Введите новое содержимое QR:', b.qrPayload || '');
-      if (newPayload === null) return;
-      const trimmed = newPayload.trim();
-      if (!trimmed) return;
-      b.qrPayload = trimmed;
-      b.updatedBy = 'sc';
-      b.updatedAt = new Date().toISOString();
-      saveBoxes(boxes);
-      renderBoxes();
-      toast('QR обновлён', 'success');
-    }
-
-    function resetBox(i) {
-      if (!confirm('Сбросить счётчик?')) return;
-      const boxes = getBoxes();
-      boxes[i].scanCount = 0;
-      saveBoxes(boxes);
-      renderBoxes();
-    }
-
-    function deleteBox(i) {
-      const boxes = getBoxes();
-      if (!confirm('Удалить коробку «' + boxes[i].label + '»?')) return;
-      boxes.splice(i, 1);
-      saveBoxes(boxes);
-      renderBoxes();
-    }
-
-    document.getElementById('btn-add').onclick = () => {
-      const label = prompt('Название коробки:', 'Коробка №' + (getBoxes().length + 1));
-      if (label === null) return;
-      const code = prompt('Код / ID (BOX-XXX):', 'BOX-' + String(getBoxes().length + 1).padStart(3, '0'));
-      if (!code) return;
-      const boxes = getBoxes();
-      boxes.push({ boxId: code.trim(), label: label.trim() || code.trim(), qrPayload: code.trim(), scanCount: 0, status: 'idle' });
-      saveBoxes(boxes);
-      renderBoxes();
-      toast('Коробка добавлена', 'success');
-    };
-
-    document.getElementById('btn-start').onclick = () => {
-      scanner.start(text => {
-        const box = incrementBoxScan(text);
-        if (!box) { toast('Коробка не найдена: ' + text, 'error'); return; }
-        toast(`✅ ${box.label}: +1 (всего ${box.scanCount})`, 'success');
-        renderBoxes();
-      }).then(() => {
-        document.getElementById('btn-start').disabled = true;
-        document.getElementById('btn-stop').disabled = false;
-      }).catch(err => toast('Ошибка камеры: ' + err.message, 'error'));
-    };
-
-    document.getElementById('btn-stop').onclick = () => {
-      scanner.stop().then(() => {
-        document.getElementById('btn-start').disabled = false;
-        document.getElementById('btn-stop').disabled = true;
-      });
-    };
-
-    renderBoxes();
-    subscribe(msg => { if (msg.type === 'boxes') renderBoxes(); });
-  </script>
-
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('../sw.js').catch(() => {});
-    }
-  </script>
+    <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}</div>
+    <div class="content">${content}</div>`;
+  const lg=document.getElementById('btnLogout');
+  if(lg)lg.onclick=()=>{
+    localStorage.removeItem('mkt_sc_id');
+    safeUnsub(unsubIdx);safeUnsub(unsubSc);
+    state.scId=null;state.sc=null;
+    loginRender();
+  };
+}
+async function openScanUnits(orderId){
+  const o=state.orderIndex[orderId];
+  if(!o)return;
+  state.scanOrderId=orderId;
+  const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
+  const order=oSnap.val()||{};
+  const units=order.units||[];
+  const done=units.filter(u=>u&&u.scannedAt).length;
+  document.getElementById('scanTarget').innerHTML=`<b>Заказ ${esc(o.code6||'')}</b><br>Отсканировано: <b>${done}/${units.length}</b>`;
+  document.getElementById('scanInput').value='';
+  document.getElementById('btnScanApply').onclick=applyScan;
+  document.getElementById('scanInput').onkeydown=e=>{if(e.key==='Enter')applyScan();};
+  openModal('scanModal');
+  setTimeout(()=>document.getElementById('scanInput').focus(),100);
+}
+async function applyScan(){
+  const inp=document.getElementById('scanInput');
+  const code=inp.value.trim();
+  if(!code)return;
+  const o=state.orderIndex[state.scanOrderId];
+  const r=await scanUnitOnce(state.scanOrderId,o.phone,code,'scannedAt');
+  if(r.skipped)return;
+  if(r.notFound){toast('Штука не найдена или уже отсканирована','err');return;}
+  toast(`✅ ${r.name}: ${r.done}/${r.total}`,'ok');
+  document.getElementById('scanTarget').innerHTML=`<b>Заказ ${esc(o.code6||'')}</b><br>Отсканировано: <b>${r.done}/${r.total}</b>`;
+  inp.value='';
+  if(r.allDone){toast('Заказ укомплектован','ok');setTimeout(()=>closeModal('scanModal'),600);}
+}
+function openBoxChange(orderId){
+  state.changeOrderId=orderId;
+  const o=state.orderIndex[orderId];
+  document.getElementById('boxChangeOld').textContent='Текущий код: '+(o.boxCode||'—');
+  document.getElementById('boxChangeInput').value=o.boxCode||'';
+  openModal('boxChangeModal');
+}
+document.getElementById('boxChangeGen').onclick=async()=>{
+  for(let i=0;i<10;i++){
+    const c=genBoxCode();
+    const s=await db.ref('boxIndex/'+c).once('value');
+    if(!s.exists()){document.getElementById('boxChangeInput').value=c;return;}
+  }
+  toast('Не удалось сгенерировать','err');
+};
+document.getElementById('boxChangeSave').onclick=async()=>{
+  const val=document.getElementById('boxChangeInput').value.trim();
+  try{
+    await changeBoxQr(state.changeOrderId,val);
+    toast('QR коробки обновлён','ok');
+    closeModal('boxChangeModal');
+  }catch(err){toast(err.message,'err');}
+};
+document.addEventListener('click',async(e)=>{
+  const cl=e.target.closest('[data-close]');
+  if(cl){closeModal(cl.dataset.close);return;}
+  const tab=e.target.closest('[data-tab]');
+  if(tab){state.tab=tab.dataset.tab;render();return;}
+  const su=e.target.closest('[data-scanunits]');
+  if(su){openScanUnits(su.dataset.scanunits);return;}
+  const cb=e.target.closest('[data-changebox]');
+  if(cb){openBoxChange(cb.dataset.changebox);return;}
+  const sb=e.target.closest('[data-showboxqr]');
+  if(sb){
+    const o=state.orderIndex[sb.dataset.showboxqr];
+    if(!o||!o.boxCode){toast('Нет QR','err');return;}
+    drawQr('boxQrCanvas',o.boxCode);
+    document.getElementById('boxQrCode').textContent=o.boxCode;
+    openModal('boxQrModal');
+    return;
+  }
+});
+(function boot(){
+  const saved=localStorage.getItem('mkt_sc_id');
+  if(saved){
+    db.ref('sortingCenters/'+saved).once('value').then(s=>{
+      if(s.exists()){state.scId=saved;initSc();}
+      else loginRender();
+    });
+  }else loginRender();
+})();
+</script>
 </body>
 </html>
