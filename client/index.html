@@ -229,6 +229,9 @@ textarea.input{resize:vertical;min-height:70px;font-family:inherit}
 <!-- RETURN MODAL -->
 <div id="returnModal" class="modal"><div class="modal-body" id="returnModalBody"></div></div>
 
+<!-- PARTIAL PAY MODAL -->
+<div id="payPartialModal" class="modal"><div class="modal-body" id="payPartialBody"></div></div>
+
 <!-- SC QR -->
 <div id="scQrModal" class="modal"><div class="modal-body">
   <div class="modal-head"><b>Вход для СЦ</b><button class="close-btn" data-close="scQrModal">✕</button></div>
@@ -361,6 +364,34 @@ function getPvzCity(pvz){
   if (pvz.city) return pvz.city;
   const parts = String(pvz.address||'').split(',');
   return parts[0] ? parts[0].trim() : '';
+}
+
+/* ====== ОПЛАТА ПО ШТУКАМ ====== */
+function orderUnits(o){ return Array.isArray(o && o.units) ? o.units : []; }
+function legacyAllPaid(o){
+  const u = orderUnits(o);
+  return o.paymentStatus === 'paid' && !u.some(x => x && x.paidAt);
+}
+function unitIsPaid(o, u){
+  if (!u) return false;
+  if (u.paidAt) return true;
+  return legacyAllPaid(o);
+}
+function paymentSummary(o){
+  const units = orderUnits(o);
+  if (!units.length){
+    if (o.paymentStatus === 'paid') return { paid:0, total:0, all:true, any:true };
+    return { paid:0, total:0, all:false, any:false };
+  }
+  let paid = 0;
+  if (legacyAllPaid(o)) paid = units.length;
+  else paid = units.filter(u => u && u.paidAt).length;
+  return { paid, total:units.length, all:paid===units.length, any:paid>0 };
+}
+function priceOfUnit(order, u){
+  const items = (order && order.items) || [];
+  const it = items.find(i => i.id === u.productId);
+  return it ? (Number(it.price)||0) : 0;
 }
 
 const state = {
@@ -619,6 +650,8 @@ async function createOrder(pvzId, deliveryType, address, paymentMethod){
     if (bal < total) throw new Error('Недостаточно средств на кошельке');
     payStatus = 'paid';
     await db.ref('users/'+state.phone+'/wallet').transaction(w => (w||0) - total);
+    const _paidNow = Date.now();
+    for (const u of units){ u.paidAt = _paidNow; u.paidBy = 'wallet'; }
   }
 
   const order = {
@@ -642,19 +675,148 @@ async function createOrder(pvzId, deliveryType, address, paymentMethod){
   return { orderId, code6, boxCode };
 }
 
+/* ====== ОПЛАТА ЗАКАЗА (полная / частичная) ====== */
 async function payOrder(orderId) {
   const oSnap = await db.ref('users/'+state.phone+'/orders/'+orderId).once('value');
   if (!oSnap.exists()) throw new Error('Заказ не найден');
   const o = oSnap.val();
-  if (o.paymentStatus === 'paid') throw new Error('Заказ уже оплачен');
+  const units = orderUnits(o);
+
+  // Legacy: нет units — платим весь total
+  if (!units.length){
+    if (o.paymentStatus === 'paid') throw new Error('Заказ уже оплачен');
+    const bal = state.user.wallet || 0;
+    if (bal < o.total) throw new Error('Недостаточно средств. Нужно: ' + fmt(o.total));
+    const updates = {};
+    updates['users/'+state.phone+'/wallet'] = bal - o.total;
+    updates['users/'+state.phone+'/orders/'+orderId+'/paymentStatus'] = 'paid';
+    updates['orderIndex/'+orderId+'/paymentStatus'] = 'paid';
+    await db.ref().update(updates);
+    toast('Заказ оплачен: ' + fmt(o.total), 'ok');
+    return;
+  }
+
+  // Проверка: уже всё оплачено?
+  if (legacyAllPaid(o)) throw new Error('Заказ уже оплачен');
+
+  const unpaidIdx = [];
+  units.forEach((u, i) => { if (u && !u.paidAt) unpaidIdx.push(i); });
+  if (!unpaidIdx.length) throw new Error('Все товары уже оплачены');
+
+  const itemsById = Object.fromEntries((o.items || []).map(i => [i.id, i]));
+  let need = 0;
+  for (const i of unpaidIdx){
+    const it = itemsById[units[i].productId];
+    if (it) need += Number(it.price) || 0;
+  }
+  if (!need) throw new Error('Не удалось рассчитать сумму');
+
   const bal = state.user.wallet || 0;
-  if (bal < o.total) throw new Error('Недостаточно средств. Пополните кошелек.');
+  if (bal < need) throw new Error('Недостаточно средств. Нужно: ' + fmt(need));
+
+  const now = Date.now();
+  for (const i of unpaidIdx){ units[i].paidAt = now; units[i].paidBy = 'wallet'; }
+
   const updates = {};
-  updates['users/'+state.phone+'/wallet'] = bal - o.total;
+  updates['users/'+state.phone+'/wallet'] = bal - need;
+  updates['users/'+state.phone+'/orders/'+orderId+'/units'] = units;
   updates['users/'+state.phone+'/orders/'+orderId+'/paymentStatus'] = 'paid';
   updates['orderIndex/'+orderId+'/paymentStatus'] = 'paid';
   await db.ref().update(updates);
-  toast('Заказ успешно оплачен', 'ok');
+  toast('Заказ оплачен: ' + fmt(need), 'ok');
+}
+
+async function payPartial(orderId, indices) {
+  const oSnap = await db.ref('users/'+state.phone+'/orders/'+orderId).once('value');
+  if (!oSnap.exists()) throw new Error('Заказ не найден');
+  const o = oSnap.val();
+  const units = orderUnits(o);
+  if (!units.length) throw new Error('В заказе нет товаров');
+
+  const itemsById = Object.fromEntries((o.items || []).map(i => [i.id, i]));
+  const validIdx = [];
+  let need = 0;
+  for (const i of indices){
+    const u = units[i];
+    if (!u || u.paidAt) continue;
+    const it = itemsById[u.productId];
+    if (it){ need += Number(it.price) || 0; validIdx.push(i); }
+  }
+  if (!validIdx.length) throw new Error('Нечего оплачивать');
+
+  const bal = state.user.wallet || 0;
+  if (bal < need) throw new Error('Недостаточно средств. Нужно: ' + fmt(need));
+
+  const now = Date.now();
+  for (const i of validIdx){ units[i].paidAt = now; units[i].paidBy = 'wallet'; }
+
+  const allPaid = units.every(u => !u || u.paidAt);
+  const newPayStatus = allPaid ? 'paid' : 'partial';
+
+  const updates = {};
+  updates['users/'+state.phone+'/wallet'] = bal - need;
+  updates['users/'+state.phone+'/orders/'+orderId+'/units'] = units;
+  updates['users/'+state.phone+'/orders/'+orderId+'/paymentStatus'] = newPayStatus;
+  updates['orderIndex/'+orderId+'/paymentStatus'] = newPayStatus;
+  await db.ref().update(updates);
+  toast('Оплачено: ' + fmt(need), 'ok');
+}
+
+async function openPayPartial(orderId){
+  const oSnap = await db.ref('users/'+state.phone+'/orders/'+orderId).once('value');
+  if (!oSnap.exists()){ toast('Заказ не найден','err'); return; }
+  const o = oSnap.val();
+  const units = orderUnits(o);
+  if (!units.length){ toast('В заказе нет товаров','err'); return; }
+
+  const itemsById = Object.fromEntries((o.items || []).map(i => [i.id, i]));
+  const body = document.getElementById('payPartialBody');
+
+  const rows = units.map((u, i) => {
+    const paid = unitIsPaid(o, u);
+    const it = itemsById[u.productId];
+    const price = it ? Number(it.price)||0 : 0;
+    return `<label class="check-row">
+      <input type="checkbox" data-pay-unit="${i}" ${paid?'disabled checked':''}/>
+      <span style="flex:1;font-size:13px">${esc(u.name||'Товар')}</span>
+      <span class="muted small">${fmt(price)}${paid?' · оплачен':''}</span>
+    </label>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div class="modal-head"><b>Оплатить выборочно</b><button class="close-btn" data-close="payPartialModal">✕</button></div>
+    <p class="muted small" style="margin:0 0 10px">Отметьте товары, которые хотите оплатить</p>
+    <div id="payPartialList">${rows}</div>
+    <div class="total-row" style="margin-top:10px"><span>К оплате</span><span id="payPartialSum">0 ₽</span></div>
+    <button class="btn ok" id="btnPaySelected">Оплатить выбранные</button>
+  `;
+
+  const recalc = () => {
+    let sum = 0;
+    body.querySelectorAll('[data-pay-unit]:checked').forEach(c => {
+      if (c.disabled) return;
+      const u = units[Number(c.dataset.payUnit)];
+      const it = itemsById[u.productId];
+      if (it) sum += Number(it.price)||0;
+    });
+    document.getElementById('payPartialSum').textContent = fmt(sum);
+  };
+  body.querySelectorAll('[data-pay-unit]').forEach(c => c.addEventListener('change', recalc));
+  recalc();
+
+  document.getElementById('btnPaySelected').onclick = async () => {
+    const indices = [];
+    body.querySelectorAll('[data-pay-unit]:checked').forEach(c => {
+      if (!c.disabled) indices.push(Number(c.dataset.payUnit));
+    });
+    if (!indices.length){ toast('Выберите товары','err'); return; }
+    try {
+      await payPartial(orderId, indices);
+      closeModal('payPartialModal');
+    } catch(e){ toast(e.message,'err'); }
+  };
+
+  openModal('payPartialModal');
 }
 
 /* ====== CODE GENERATORS ====== */
@@ -959,13 +1121,13 @@ function viewCart(){
     <button class="btn" id="btnCheckout" style="margin-top:14px">Оформить заказ</button>`;
 }
 
-/* ====== ORDERS (с возвратами) ====== */
+/* ====== ORDERS ====== */
 function viewOrders(){
   const list = Object.entries(state.user.orders||{}).map(([id,v])=>({id,...v})).sort((a,b)=>b.ts-a.ts);
   if (!list.length) return `<h2>Мои заказы</h2><div class="empty">Заказов пока нет</div>`;
   return `<h2>Мои заказы</h2>` + list.map(o=>{
     const st = statusClass(o.status);
-    const isUnpaid = o.paymentStatus === 'unpaid';
+    const ps = paymentSummary(o);
     const isIssued = o.status === 'issued';
     const isPartiallyReturned = o.status === 'partially_returned';
     const isReturned = o.status === 'returned';
@@ -979,11 +1141,22 @@ function viewOrders(){
     const hasDoneReturn = o.return && o.return.status === 'done';
     const canShowPermanentQR = isIssued && within14 && !hasPendingReturn;
 
+    let payBadge;
+    if (ps.total === 0){
+      payBadge = o.paymentStatus === 'paid'
+        ? '<span class="badge paid">Оплачен</span>'
+        : '<span class="badge unpaid">Не оплачен</span>';
+    } else if (ps.all) payBadge = '<span class="badge paid">Оплачен</span>';
+    else if (ps.any) payBadge = `<span class="badge pending">Оплачено ${ps.paid}/${ps.total}</span>`;
+    else payBadge = '<span class="badge unpaid">Не оплачен</span>';
+
+    const needsPayment = !ps.all;
+
     return `<div class="order" data-orderclick="${o.id}">
       <div class="order-head">
         <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
         <div>
-          <span class="badge ${isUnpaid?'unpaid':'paid'}">${isUnpaid?'Не оплачен':'Оплачен'}</span>
+          ${payBadge}
           <span class="badge ${st}">${statusLabel(o.status)}</span>
         </div>
       </div>
@@ -994,7 +1167,8 @@ function viewOrders(){
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:8px">
         <b>${fmt(o.total)}</b>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${isUnpaid && !isIssued && !isReturned && !isPartiallyReturned ? `<button class="btn small warn" data-payorder="${o.id}">Оплатить</button>` : ''}
+          ${needsPayment && !isIssued && !isReturned && !isPartiallyReturned ? `<button class="btn small warn" data-payorder="${o.id}">Оплатить</button>` : ''}
+          ${ps.total > 1 && !ps.all && !isIssued && !isReturned && !isPartiallyReturned ? `<button class="btn small" data-paypartial="${o.id}">Выбрать товары</button>` : ''}
           ${(o.status === 'ready' || o.status.startsWith('courier_')) ? `<button class="btn small" data-showqr="${o.id}">QR и код</button>` : ''}
           ${hasPendingReturn ? `<button class="btn small" data-showretqr="${o.id}">↩ Показать QR возврата</button>` : ''}
           ${canShowPermanentQR ? `<button class="btn small" data-showretqr="${o.id}">↩ QR Возврата</button>` : ''}
@@ -1376,14 +1550,13 @@ function openCheckoutModal(){
   openModal('checkoutModal');
 }
 
-/* ====== QR: заказ и возврат (ВЕЧНЫЙ) ====== */
+/* ====== QR: заказ и возврат ====== */
 function showOrderQr(orderId, isReturn){
   const o = (state.user.orders||{})[orderId];
   if (!o) return;
 
   let val = 'mkt:'+orderId;
   if (isReturn) {
-    // ВЕЧНЫЙ QR возврата — не содержит даты
     val = 'ret:' + orderId;
     document.getElementById('orderQrDesc').textContent = 'Покажите этот QR для возврата в ПВЗ (действует 14 дней с момента получения)';
   } else {
@@ -1577,6 +1750,9 @@ document.addEventListener('click', async (e) => {
     try { await payOrder(payBtn.dataset.payorder); } catch(err){ toast(err.message, 'err'); }
     return;
   }
+
+  const payPartialBtn = e.target.closest('[data-paypartial]');
+  if (payPartialBtn) { openPayPartial(payPartialBtn.dataset.paypartial); return; }
 
   const showQr = e.target.closest('[data-showqr]');
   if (showQr){ showOrderQr(showQr.dataset.showqr, false); return; }
