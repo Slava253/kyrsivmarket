@@ -1,144 +1,286 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#9b59b6" />
-  <title>Курсив Маркет — Поддержка</title>
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="../shared/styles.css" />
-  <script src="../shared/common.js"></script>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<meta name="theme-color" content="#0b1020"/>
+<title>Курсив Маркет — Поддержка</title>
+<style>
+:root{--bg:#0b1020;--card:#141b33;--card2:#1b2444;--text:#e8ecff;--muted:#8b95c2;
+  --accent:#5b7cff;--accent2:#7c5bff;--ok:#25d18a;--err:#ff5b6e;--warn:#ffc107;
+  --blue:#5b9cff;--orange:#ff8a00;--border:#26305a}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:radial-gradient(1200px 800px at 20% -10%, #1a2350, #0b1020 60%);
+  color:var(--text);min-height:100vh;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+.header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border)}
+.logo-sm{font-weight:700}
+.logo-sm span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px;border-bottom:1px solid var(--border);
+  position:sticky;top:0;background:rgba(11,16,32,.9);backdrop-filter:blur(10px);z-index:10}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--border);
+  color:var(--muted);white-space:nowrap;cursor:pointer;font-size:14px;font-family:inherit}
+.tab.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
+.content{padding:16px;flex:1;padding-bottom:40px}
+h2{font-size:20px;margin:0 0 12px}
+.muted{color:var(--muted)} .small{font-size:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px}
+.input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--border);
+  background:#0f1530;color:var(--text);font-size:15px;margin-bottom:10px;font-family:inherit;outline:none}
+.input:focus{border-color:var(--accent)}
+textarea.input{resize:vertical;min-height:70px}
+.btn{width:100%;padding:13px;border-radius:12px;border:none;cursor:pointer;font-size:15px;font-weight:600;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-family:inherit;transition:transform .1s;margin-bottom:8px}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn.small{width:auto;padding:8px 14px;font-size:13px;border-radius:10px;margin:0}
+.btn.err{background:var(--err)}
+.btn.ok{background:var(--ok)}
+.login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.panel{width:100%;max-width:400px;background:var(--card);border:1px solid var(--border);border-radius:20px;padding:26px}
+.brand{text-align:center;margin-bottom:20px}
+.logo{width:56px;height:56px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));margin-bottom:10px}
+.err{color:var(--err);font-size:13px;min-height:18px;margin-bottom:8px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.order{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+.order-head{display:flex;justify-content:space-between;margin-bottom:8px;align-items:center;gap:8px}
+.badge{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge.pending{background:rgba(255,193,7,.15);color:var(--warn)}
+.chat-wrap{display:flex;flex-direction:column;height:calc(100vh - 340px);min-height:260px;background:var(--card);
+  border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.chat-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:80%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.4;word-wrap:break-word}
+.msg.in{align-self:flex-start;background:var(--card2);border:1px solid var(--border);border-bottom-left-radius:4px}
+.msg.out{align-self:flex-end;background:linear-gradient(135deg,var(--accent),var(--accent2));border-bottom-right-radius:4px}
+.msg-time{font-size:10px;opacity:.6;margin-top:3px;display:block;text-align:right}
+.chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border);background:var(--card2)}
+.chat-input input{flex:1;margin:0}
+.chat-input button{width:auto;padding:0 18px;margin:0}
+.qr-bar{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-top:1px solid var(--border);background:var(--card)}
+.qr-bar::-webkit-scrollbar{display:none}
+.qr-btn{padding:7px 13px;border-radius:999px;background:var(--card2);border:1px solid var(--border);
+  color:var(--text);font-size:13px;white-space:nowrap;cursor:pointer;font-family:inherit}
+.qr-btn:active{transform:scale(.97)}
+.qr-add{color:var(--accent);font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(6px);z-index:1000;
+  display:none;align-items:center;justify-content:center;padding:20px}
+.modal.show{display:flex}
+.modal-body{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;
+  width:100%;max-width:460px;max-height:92vh;overflow-y:auto}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.modal-head b{font-size:17px}
+.close-btn{background:transparent;border:1px solid var(--border);color:var(--muted);width:32px;height:32px;
+  border-radius:10px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:12px;
+  background:var(--card2);border:1px solid var(--border);font-size:14px;z-index:9999;max-width:90vw}
+.toast.ok{border-color:var(--ok)} .toast.err{border-color:var(--err)}
+.qr-item{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px;background:var(--card2);border-radius:10px;margin-bottom:6px}
+</style>
 </head>
-<body data-role="podderzka">
-  <header class="topbar">
-    <div class="left">
-      <div class="brand">Курсив Маркет<small>Поддержка</small></div>
-    </div>
-    <div class="right">
-      <span id="net-status" class="net online">● online</span>
-      <a class="nav-link" href="../index.html">← Все</a>
-    </div>
-  </header>
+<body>
+<div class="wrap" id="root"></div>
 
-  <main class="container">
-    <h2>Диалог</h2>
-    <div id="chat-messages" class="chat-messages"></div>
-    <div class="chat-input-row">
-      <input id="chat-input" placeholder="Ответ..." />
-      <button class="btn btn-primary" id="btn-send">Отправить</button>
-    </div>
+<div id="quickModal" class="modal"><div class="modal-body">
+  <div class="modal-head"><b>Шаблоны ответов</b><button class="close-btn" data-close="quickModal">✕</button></div>
+  <div id="quickModalList" style="margin-bottom:14px"></div>
+  <input id="qrLabel" class="input" placeholder="Название кнопки"/>
+  <textarea id="qrText" class="input" placeholder="Текст ответа"></textarea>
+  <button class="btn ok" id="qrSave">+ Добавить шаблон</button>
+</div></div>
 
-    <div class="quick-label">⚡ Быстрые ответы:</div>
-    <div id="quick-bar" class="quick-bar"></div>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBlZ5ZtyTXgtXxSJAx1jOxwhTrzlHRJmo",
+  authDomain: "bk-cashier.firebaseapp.com",
+  databaseURL: "https://bk-cashier-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "bk-cashier",
+  storageBucket: "bk-cashier.firebasestorage.app",
+  messagingSenderId: "385000840969",
+  appId: "1:385000840969:web:1ec8d09176b6551dc0fdd8"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+db.goOnline();
 
-    <h2 style="margin-top:24px;">Управление шаблонами</h2>
-    <div id="qr-manager"></div>
-    <div class="form-row" style="margin-top:12px;">
-      <input id="qr-label" placeholder="Короткое название" />
-      <input id="qr-text" placeholder="Текст ответа" />
-      <button class="btn btn-primary" id="btn-add-qr">+</button>
-    </div>
-  </main>
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m,t){const e=document.createElement('div');e.className='toast '+(t||'');e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2800);}
+function openModal(id){document.getElementById(id).classList.add('show');}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+function safeUnsub(fn){if(fn){try{fn();}catch(e){console.warn(e);}}}
 
-  <div id="toast" class="toast"></div>
+const state={login:null,name:'',threads:{},activePhone:null,messages:{},quick:{},tab:'threads'};
+let unsubThreads=null,unsubMsgs=null,unsubQuick=null;
 
-  <script>
-    setRole('podderzka');
-
-    function renderChat() {
-      const box = document.getElementById('chat-messages');
-      const chat = getChat();
-      if (!chat.length) { box.innerHTML = '<p class="muted">Сообщений пока нет.</p>'; return; }
-      box.innerHTML = chat.map(m => {
-        const mine = m.from === 'podderzka';
-        const time = new Date(m.ts).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
-        return `<div class="msg ${mine ? 'me' : 'them'}">
-          ${esc(m.text)}
-          <div class="msg-meta">${esc(m.from)} · ${time}</div>
-        </div>`;
-      }).join('');
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function send() {
-      const inp = document.getElementById('chat-input');
-      const text = inp.value.trim();
-      if (!text) return;
-      addChatMessage({ from: 'podderzka', text });
-      inp.value = '';
-      renderChat();
-    }
-    document.getElementById('btn-send').onclick = send;
-    document.getElementById('chat-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter') send();
-    });
-
-    function renderQuickBar() {
-      const bar = document.getElementById('quick-bar');
-      const qrs = getQuickReplies();
-      bar.innerHTML = qrs.map(q =>
-        `<button class="quick-btn" data-id="${esc(q.id)}">${esc(q.label)}</button>`
-      ).join('');
-      bar.querySelectorAll('.quick-btn').forEach(btn => {
-        btn.onclick = () => {
-          const q = qrs.find(x => x.id === btn.dataset.id);
-          if (!q) return;
-          document.getElementById('chat-input').value = q.text;
-          document.getElementById('chat-input').focus();
-        };
-      });
-    }
-
-    function renderManager() {
-      const mgr = document.getElementById('qr-manager');
-      const qrs = getQuickReplies();
-      if (!qrs.length) { mgr.innerHTML = '<p class="muted">Шаблонов нет.</p>'; return; }
-      mgr.innerHTML = qrs.map(q => `
-        <div class="box-row">
-          <div class="box-top">
-            <span class="box-name">${esc(q.label)}</span>
-            <button class="btn btn-danger btn-sm" data-del="${esc(q.id)}">🗑</button>
-          </div>
-          <div class="muted" style="font-size:13px;">${esc(q.text)}</div>
+function loginRender(){
+  document.getElementById('root').innerHTML=`
+    <div class="login-wrap"><div class="panel">
+      <div class="brand"><div class="logo">П</div><h1>Поддержка</h1></div>
+      <h2>Вход</h2>
+      <input id="loginInput" class="input" placeholder="Логин" autocomplete="off"/>
+      <input id="passInput" class="input" type="password" placeholder="Пароль"/>
+      <div class="err" id="err"></div>
+      <button class="btn" id="btnLogin">Войти</button>
+    </div></div>`;
+  document.getElementById('btnLogin').onclick=doLogin;
+  document.getElementById('passInput').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+}
+async function doLogin(){
+  const login=document.getElementById('loginInput').value.trim().toLowerCase();
+  const pass=document.getElementById('passInput').value.trim();
+  const err=document.getElementById('err');
+  if(!login||!pass){err.textContent='Заполните поля';return;}
+  const s=await db.ref('supportAccounts/'+login).once('value');
+  if(!s.exists()||s.val().password!==pass){err.textContent='Неверный логин или пароль';return;}
+  localStorage.setItem('mkt_sup_login',login);
+  state.login=login;
+  state.name=s.val().name||login;
+  initSupport();
+}
+function initSupport(){
+  safeUnsub(unsubThreads);safeUnsub(unsubQuick);
+  const tRef=db.ref('supportThreads');
+  const tCb=s=>{state.threads=s.val()||{};render();};
+  tRef.on('value',tCb);unsubThreads=()=>tRef.off('value',tCb);
+  const qRef=db.ref('quickReplies');
+  const qCb=s=>{state.quick=s.val()||{};renderQuickBar();};
+  qRef.on('value',qCb);unsubQuick=()=>qRef.off('value',qCb);
+}
+function openThread(phone){
+  safeUnsub(unsubMsgs);
+  state.activePhone=phone;
+  const mRef=db.ref('supportMessages/'+phone);
+  const mCb=s=>{state.messages=s.val()||{};render();};
+  mRef.on('value',mCb);unsubMsgs=()=>mRef.off('value',mCb);
+  render();
+}
+function render(){
+  if(!state.login){loginRender();return;}
+  const threads=Object.entries(state.threads).sort(([,a],[,b])=>b.lastTs-a.lastTs);
+  const activeThread=state.activePhone?state.threads[state.activePhone]:null;
+  let content='';
+  if(state.tab==='threads'){
+    content=!threads.length?'<div class="empty">Обращений нет</div>':threads.map(([phone,t])=>`
+      <div class="order" data-thread="${esc(phone)}" style="cursor:pointer">
+        <div class="order-head">
+          <b>${esc(t.name||phone)}</b>
+          <span class="muted small">${new Date(t.lastTs).toLocaleString('ru-RU')}</span>
         </div>
-      `).join('');
-      mgr.querySelectorAll('[data-del]').forEach(btn => {
-        btn.onclick = () => {
-          const list = getQuickReplies().filter(x => x.id !== btn.dataset.del);
-          saveQuickReplies(list);
-          renderQuickBar();
-          renderManager();
-        };
-      });
-    }
-
-    document.getElementById('btn-add-qr').onclick = () => {
-      const label = document.getElementById('qr-label').value.trim();
-      const text = document.getElementById('qr-text').value.trim();
-      if (!label || !text) { toast('Заполните оба поля', 'error'); return; }
-      const list = getQuickReplies();
-      list.push({ id: uid('qr'), label, text });
-      saveQuickReplies(list);
-      document.getElementById('qr-label').value = '';
-      document.getElementById('qr-text').value = '';
-      renderQuickBar();
-      renderManager();
-      toast('Шаблон добавлен', 'success');
-    };
-
-    renderChat();
-    renderQuickBar();
-    renderManager();
-    subscribe(msg => {
-      if (msg.type === 'chat') renderChat();
-      if (msg.type === 'quickReplies') { renderQuickBar(); renderManager(); }
+        <div class="muted small">${esc(t.lastMessage||'')}</div>
+        ${t.status==='open'?'<span class="badge pending">Открыт</span>':''}
+      </div>`).join('');
+  }else{
+    const msgs=Object.entries(state.messages).map(([id,m])=>({id,...m})).sort((a,b)=>a.ts-b.ts);
+    content=`<h2>${esc(activeThread?(activeThread.name||state.activePhone):'Выберите чат')}</h2>
+      <div class="chat-wrap">
+        <div class="chat-msgs" id="chatMsgs">
+          ${msgs.length?msgs.map(m=>`
+            <div class="msg ${m.from==='support'?'out':'in'}">
+              ${esc(m.text)}
+              <span class="msg-time">${new Date(m.ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>
+            </div>`).join(''):'<div class="empty">Нет сообщений</div>'}
+        </div>
+        <div class="chat-input">
+          <input id="replyInput" class="input" placeholder="Ответ..." style="margin-bottom:0"/>
+          <button class="btn" id="btnSend" style="width:auto">➤</button>
+        </div>
+        <div id="quickBar" class="qr-bar"></div>
+      </div>`;
+  }
+  document.getElementById('root').innerHTML=`
+    <div class="header">
+      <div class="logo-sm">Курсив <span>Маркет</span></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="muted small">${esc(state.name)}</div>
+        <button class="btn small ghost" id="btnLogout">Выйти</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab ${state.tab==='threads'?'active':''}" data-tab="threads">Обращения (${threads.length})</button>
+      <button class="tab ${state.tab==='chat'?'active':''}" data-tab="chat" ${!state.activePhone?'disabled':''}>Диалог</button>
+    </div>
+    <div class="content">${content}</div>`;
+  const $=id=>document.getElementById(id);
+  if($('btnLogout'))$('btnLogout').onclick=()=>{
+    localStorage.removeItem('mkt_sup_login');
+    safeUnsub(unsubThreads);safeUnsub(unsubMsgs);safeUnsub(unsubQuick);
+    state.login=null;loginRender();
+  };
+  if($('btnSend'))$('btnSend').onclick=sendReply;
+  if($('replyInput'))$('replyInput').addEventListener('keydown',e=>{if(e.key==='Enter')sendReply();});
+  renderQuickBar();
+  const cm=$('chatMsgs');if(cm)cm.scrollTop=cm.scrollHeight;
+}
+async function sendReply(){
+  const inp=document.getElementById('replyInput');
+  const text=inp.value.trim();
+  if(!text||!state.activePhone)return;
+  inp.value='';
+  const ref=db.ref('supportMessages/'+state.activePhone).push();
+  await ref.set({from:'support',text,ts:Date.now(),name:state.name});
+  await db.ref('supportThreads/'+state.activePhone).update({
+    lastMessage:text,lastTs:Date.now(),status:'open'
+  });
+}
+function renderQuickBar(){
+  const bar=document.getElementById('quickBar');
+  if(!bar)return;
+  const list=Object.entries(state.quick).map(([id,q])=>({id,...q})).sort((a,b)=>(a.order||0)-(b.order||0));
+  bar.innerHTML=list.map(q=>`<button class="qr-btn" data-qr="${esc(q.id)}" title="${esc(q.text)}">${esc(q.label)}</button>`).join('')
+    +`<button class="qr-btn qr-add" data-qr-add="1">＋ Шаблоны</button>`;
+}
+function openQuickManager(){
+  const list=Object.entries(state.quick).map(([id,q])=>({id,...q}));
+  document.getElementById('quickModalList').innerHTML=list.length?list.map(q=>`
+    <div class="qr-item">
+      <div><b>${esc(q.label)}</b><div class="muted small">${esc(q.text)}</div></div>
+      <button class="btn err small" data-delqr="${esc(q.id)}">✕</button>
+    </div>`).join(''):'<div class="muted small">Шаблонов нет</div>';
+  document.querySelectorAll('[data-delqr]').forEach(b=>b.onclick=async()=>{
+    await db.ref('quickReplies/'+b.dataset.delqr).remove();
+    openQuickManager();
+  });
+  openModal('quickModal');
+}
+document.getElementById('qrSave').onclick=async()=>{
+  const label=document.getElementById('qrLabel').value.trim();
+  const text=document.getElementById('qrText').value.trim();
+  if(!label||!text){toast('Заполните оба поля','err');return;}
+  await db.ref('quickReplies').push({label,text,order:Date.now()});
+  document.getElementById('qrLabel').value='';
+  document.getElementById('qrText').value='';
+  openQuickManager();
+  toast('Шаблон добавлен','ok');
+};
+document.addEventListener('click',async(e)=>{
+  const cl=e.target.closest('[data-close]');
+  if(cl){closeModal(cl.dataset.close);return;}
+  const tab=e.target.closest('[data-tab]');
+  if(tab&&!tab.disabled){state.tab=tab.dataset.tab;render();return;}
+  const th=e.target.closest('[data-thread]');
+  if(th){openThread(th.dataset.thread);state.tab='chat';render();return;}
+  const qb=e.target.closest('[data-qr]');
+  if(qb){
+    const q=state.quick[qb.dataset.qr];
+    const inp=document.getElementById('replyInput');
+    if(q&&inp){inp.value=q.text;inp.focus();}
+    return;
+  }
+  if(e.target.closest('[data-qr-add]')){openQuickManager();return;}
+});
+(function boot(){
+  const saved=localStorage.getItem('mkt_sup_login');
+  if(saved){
+    db.ref('supportAccounts/'+saved).once('value').then(s=>{
+      if(s.exists()){state.login=saved;state.name=s.val().name||saved;initSupport();}
+      else loginRender();
     });
-  </script>
-
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('../sw.js').catch(() => {});
-    }
-  </script>
+  }else loginRender();
+})();
+</script>
 </body>
 </html>
