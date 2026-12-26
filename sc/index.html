@@ -71,6 +71,8 @@ h2{font-size:20px;margin:0 0 12px}
 .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .prog{height:6px;background:#0f1530;border-radius:999px;overflow:hidden;margin:8px 0}
 .prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.unit-row{display:flex;justify-content:space-between;padding:6px 8px;background:var(--card2);
+  border-radius:8px;margin-bottom:4px;font-size:12px}
 </style>
 </head>
 <body>
@@ -78,9 +80,10 @@ h2{font-size:20px;margin:0 0 12px}
 
 <div id="scanBoxModal" class="modal"><div class="modal-body">
   <div class="modal-head"><b>Найти по QR коробки</b><button class="close-btn" data-close="scanBoxModal">✕</button></div>
-  <p class="muted small" style="margin:0 0 10px">Отсканируйте или введите код коробки (box…)</p>
+  <p class="muted small" style="margin:0 0 10px">Введите код коробки (box…). Один код может вести на несколько заказов.</p>
   <input id="boxFindInput" class="input" placeholder="box123456789" autocomplete="off"/>
-  <button class="btn ok" id="btnBoxFind">Найти заказ</button>
+  <button class="btn ok" id="btnBoxFind">Найти</button>
+  <div id="boxFindResults" style="margin-top:12px"></div>
 </div></div>
 
 <div id="scanUnitsModal" class="modal"><div class="modal-body">
@@ -229,6 +232,7 @@ function render(){
         <button class="btn small ghost" id="btnLogout">Выйти</button>
       </div>
     </div>
+    <div style="padding:0 16px 8px"><button class="btn small blue" id="btnBoxFinder">🔍 Найти по QR коробки</button></div>
     <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}</div>
     <div class="content">${content}</div>`;
   const lg=document.getElementById('btnLogout');
@@ -238,6 +242,55 @@ function render(){
     state.scId=null;state.sc=null;
     loginRender();
   };
+  const bf=document.getElementById('btnBoxFinder');
+  if(bf)bf.onclick=()=>{
+    document.getElementById('boxFindInput').value='';
+    document.getElementById('boxFindResults').innerHTML='';
+    openModal('scanBoxModal');
+    setTimeout(()=>document.getElementById('boxFindInput').focus(),100);
+  };
+}
+
+/* ---------- ПОИСК ЗАКАЗОВ ПО КОДУ КОРОБКИ (переиспользование) ---------- */
+async function findOrdersByBox(code){
+  const ids=new Set();
+  try{
+    const histSnap=await db.ref('boxHistory/'+code).once('value');
+    if(histSnap.exists())Object.keys(histSnap.val()||{}).forEach(id=>ids.add(id));
+  }catch(e){}
+  try{
+    const idxSnap=await db.ref('boxIndex/'+code).once('value');
+    if(idxSnap.exists()&&idxSnap.val().orderId)ids.add(idxSnap.val().orderId);
+  }catch(e){}
+  return Array.from(ids).filter(id=>state.orderIndex[id]);
+}
+
+async function searchBox(){
+  const inp=document.getElementById('boxFindInput');
+  const code=inp.value.trim();
+  if(!code)return;
+  const ids=await findOrdersByBox(code);
+  const res=document.getElementById('boxFindResults');
+  if(!ids.length){
+    res.innerHTML='<div class="muted small">Заказы с этой коробкой не найдены</div>';
+    return;
+  }
+  if(ids.length===1){
+    closeModal('scanBoxModal');
+    openScanUnits(ids[0]);
+    return;
+  }
+  res.innerHTML=ids.map(id=>{
+    const o=state.orderIndex[id];
+    return`<div class="order" data-pick-order="${id}" style="cursor:pointer">
+      <div class="order-head"><b>Код: ${esc(o.code6||'')}</b><span class="badge ${statusClass(o.status)}">${statusLabel(o.status)}</span></div>
+      <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
+      <div class="muted small">Коробка: ${esc(o.boxCode||'—')} · ${new Date(o.ts).toLocaleString('ru-RU')}</div>
+    </div>`;
+  }).join('');
+  res.querySelectorAll('[data-pick-order]').forEach(el=>{
+    el.onclick=()=>{closeModal('scanBoxModal');openScanUnits(el.dataset.pickOrder);};
+  });
 }
 
 /* ---------- СКАН ШТУК (одно сканирование = одна штука) ---------- */
@@ -250,6 +303,16 @@ async function openScanUnits(orderId){
   const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
   const order=oSnap.val()||{};
   state.scanOrder={orderId,phone:o.phone,order,code6:o.code6};
+
+  // Сохраняем в историю коробки — чтобы один код мог вести на много заказов
+  if(o.boxCode){
+    try{
+      await db.ref('boxHistory/'+o.boxCode+'/'+orderId).update({
+        phone:o.phone,pvzId:o.pvzId||'courier',ts:Date.now()
+      });
+    }catch(e){}
+  }
+
   renderScanModal();
   openModal('scanUnitsModal');
   setTimeout(()=>document.getElementById('unitInput').focus(),100);
@@ -263,9 +326,9 @@ function renderScanModal(){
   document.getElementById('scanTarget').innerHTML=
     `<b>Заказ ${esc(s.code6||'')}</b> · ${esc(s.phone)}<br>Отсканировано: <b>${done}/${total}</b>`;
   document.getElementById('scanProg').style.width=(total?Math.round(done/total*100):0)+'%';
-  document.getElementById('unitList').innerHTML=units.length?units.map((u,i)=>{
+  document.getElementById('unitList').innerHTML=units.length?units.map(u=>{
     const ok=u&&u.scannedAt;
-    return`<div style="display:flex;justify-content:space-between;padding:6px 8px;background:var(--card2);border-radius:8px;margin-bottom:4px;font-size:12px">
+    return`<div class="unit-row">
       <span>${ok?'✅':'⬜'} ${esc(u.name||'—')}</span>
       <span class="muted">${esc(u.qr||'—')}</span>
     </div>`;
@@ -322,7 +385,7 @@ async function applyUnitScan(){
   }
 }
 
-/* ---------- СМЕНА QR КОРОБКИ ---------- */
+/* ---------- СМЕНА QR КОРОБКИ (без проверки занятости) ---------- */
 function genBoxCode(){return 'box'+String(Math.floor(Math.random()*1e9)).padStart(9,'0');}
 
 function openBoxChange(orderId){
@@ -341,13 +404,11 @@ async function saveBoxChange(){
   if(!idx){toast('Заказ не найден','err');return;}
   const oldCode=idx.boxCode||'';
   if(val===oldCode){closeModal('boxChangeModal');return;}
-  const clash=await db.ref('boxIndex/'+val).once('value');
-  if(clash.exists()&&clash.val().orderId!==orderId){
-    toast('Этот QR уже привязан к другой коробке','err');return;
-  }
+
   const updates={};
   if(oldCode)updates['boxIndex/'+oldCode]=null;
   updates['boxIndex/'+val]={orderId,phone:idx.phone,pvzId:idx.pvzId||'courier'};
+  updates['boxHistory/'+val+'/'+orderId]={phone:idx.phone,pvzId:idx.pvzId||'courier',ts:Date.now()};
   updates['orderIndex/'+orderId+'/boxCode']=val;
   updates['users/'+idx.phone+'/orders/'+orderId+'/boxCode']=val;
   await db.ref().update(updates);
@@ -366,25 +427,11 @@ function showBoxQr(orderId){
 document.getElementById('btnUnitAdd').onclick=applyUnitScan;
 document.getElementById('unitInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyUnitScan();});
 document.getElementById('btnBoxGen').onclick=async()=>{
-  for(let i=0;i<10;i++){
-    const c=genBoxCode();
-    const s=await db.ref('boxIndex/'+c).once('value');
-    if(!s.exists()){document.getElementById('boxChangeInput').value=c;return;}
-  }
+  document.getElementById('boxChangeInput').value=genBoxCode();
 };
 document.getElementById('btnBoxSave').onclick=saveBoxChange;
-
-document.getElementById('btnBoxFind').onclick=async()=>{
-  const inp=document.getElementById('boxFindInput');
-  let code=inp.value.trim();
-  if(!code)return;
-  if(!code.startsWith('box')){toast('QR должен начинаться с box…','err');return;}
-  const idx=await db.ref('boxIndex/'+code).once('value');
-  if(!idx.exists()){toast('Коробка не найдена','err');return;}
-  const orderId=idx.val().orderId;
-  closeModal('scanBoxModal');
-  openScanUnits(orderId);
-};
+document.getElementById('btnBoxFind').onclick=searchBox;
+document.getElementById('boxFindInput').addEventListener('keydown',e=>{if(e.key==='Enter')searchBox();});
 
 document.addEventListener('click',async(e)=>{
   const cl=e.target.closest('[data-close]');
