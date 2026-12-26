@@ -3,30 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#1a1a2e" />
-  <title>SC PWA — Выбор роли</title>
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css" />
-  <script src="common.js"></script>
+  <meta name="theme-color" content="#2f5dff" />
+  <title>Курсив Маркет — Приложения</title>
+  <link rel="stylesheet" href="shared/styles.css" />
 </head>
 <body>
-  <div class="container" style="max-width:480px; padding-top:40px;">
-    <div class="card" style="text-align:center;">
-      <h1 style="margin-bottom:8px;">SC PWA</h1>
-      <p class="muted" style="margin-bottom:24px;">Выберите свою роль</p>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <a class="btn btn-primary btn-block" href="client.html">🛒 Клиент</a>
-        <a class="btn btn-primary btn-block" href="pvz.html">📦 ПВЗ</a>
-        <a class="btn btn-primary btn-block" href="seller.html">🏪 Продавец</a>
-        <a class="btn btn-primary btn-block" href="podderzka.html">💬 Поддержка</a>
-        <a class="btn btn-primary btn-block" href="sc.html">🛠 Сервисный центр</a>
-        <a class="btn btn-primary btn-block" href="curier.html">🚚 Курьер</a>
-      </div>
-      <p class="muted" style="margin-top:20px; font-size:12px;">
-        Данные хранятся локально (localStorage). Между вкладками синхронизируются через BroadcastChannel.
-      </p>
+  <header class="topbar">
+    <div class="left">
+      <div class="brand">Курсив Маркет<small>Платформа</small></div>
     </div>
-  </div>
-  <div id="toast" class="toast"></div>
+  </header>
+
+  <main class="container" style="max-width:520px;">
+    <h2>Выберите приложение</h2>
+    <p class="muted" style="margin-bottom:20px;">
+      Каждая роль — отдельное устанавливаемое PWA. Откройте нужную страницу и нажмите «Установить приложение» в браузере.
+    </p>
+
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <a class="btn btn-primary btn-block" href="client/">🛒 Клиент</a>
+      <a class="btn btn-primary btn-block" href="pvz/" style="background:#27ae60;">📦 ПВЗ</a>
+      <a class="btn btn-primary btn-block" href="seller/" style="background:#f39c12;">🏪 Продавец</a>
+      <a class="btn btn-primary btn-block" href="podderzka/" style="background:#9b59b6;">💬 Поддержка</a>
+      <a class="btn btn-primary btn-block" href="sc/" style="background:#e74c3c;">🛠 Сервисный центр</a>
+      <a class="btn btn-primary btn-block" href="curier/" style="background:#1abc9c;">🚚 Курьер</a>
+    </div>
+
+    <p class="muted" style="margin-top:24px; font-size:12px;">
+      Данные хранятся локально (localStorage) и синхронизируются между вкладками одного браузера через BroadcastChannel.
+      Для синхронизации между устройствами подключите backend — замените функции loadJSON/saveJSON в shared/common.js на fetch к вашему API.
+    </p>
+  </main>
 </body>
 </html>
