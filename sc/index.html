@@ -78,21 +78,29 @@ h2{font-size:20px;margin:0 0 12px}
 <body>
 <div class="wrap" id="root"></div>
 
-<div id="scanBoxModal" class="modal"><div class="modal-body">
-  <div class="modal-head"><b>Найти по QR коробки</b><button class="close-btn" data-close="scanBoxModal">✕</button></div>
-  <p class="muted small" style="margin:0 0 10px">Введите код коробки (box…). Один код может вести на несколько заказов.</p>
-  <input id="boxFindInput" class="input" placeholder="box123456789" autocomplete="off"/>
-  <button class="btn ok" id="btnBoxFind">Найти</button>
-  <div id="boxFindResults" style="margin-top:12px"></div>
-</div></div>
+<div id="scReceiveModal" class="modal"><div class="modal-body">
+  <div class="modal-head"><b>Приёмка в СЦ</b><button class="close-btn" data-close="scReceiveModal">✕</button></div>
+  <div id="scReceiveInfo" class="muted small" style="margin-bottom:10px"></div>
 
-<div id="scanUnitsModal" class="modal"><div class="modal-body">
-  <div class="modal-head"><b>Скан штук</b><button class="close-btn" data-close="scanUnitsModal">✕</button></div>
-  <div id="scanTarget" class="muted small" style="margin-bottom:10px"></div>
-  <div class="prog"><div id="scanProg" style="width:0"></div></div>
-  <input id="unitInput" class="input" placeholder="QR товара (prod…)" autocomplete="off"/>
-  <button class="btn ok" id="btnUnitAdd">+1 штука</button>
-  <div id="unitList" style="margin-top:12px"></div>
+  <label class="muted small" style="display:block;margin-bottom:4px">Код коробки</label>
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <input id="scReceiveBox" class="input" style="margin-bottom:0" placeholder="box…" autocomplete="off"/>
+    <button class="btn small blue" id="scReceiveBoxScan" style="flex:0 0 auto">📷 Сканировать</button>
+  </div>
+
+  <label class="muted small" style="display:block;margin-bottom:4px">Адрес (можно изменить)</label>
+  <input id="scReceiveAddress" class="input" placeholder="Адрес доставки / ПВЗ" autocomplete="off"/>
+
+  <div class="prog"><div id="scReceiveProg" style="width:0"></div></div>
+  <div id="scReceiveTarget" class="muted small" style="margin-bottom:10px"></div>
+
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <input id="scReceiveUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off"/>
+    <button class="btn small blue" id="scReceiveUnitScan" style="flex:0 0 auto">📷 Сканировать</button>
+  </div>
+  <div id="scReceiveUnits" style="margin-bottom:12px"></div>
+
+  <button class="btn ok" id="scReceiveFinish">Завершить приёмку</button>
 </div></div>
 
 <div id="boxChangeModal" class="modal"><div class="modal-body">
@@ -112,6 +120,8 @@ h2{font-size:20px;margin:0 0 12px}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="scanner.js"></script>
 <script>
 const firebaseConfig = {
   apiKey: "AIzaSyBlZ5ZtyTXgtXxSJAx1jOxwhTrzlHRJmo",
@@ -154,14 +164,15 @@ function statusClass(s){
   return 'transit';
 }
 
-const state={scId:null,sc:null,orderIndex:{},tab:'active',scanOrder:null,changeOrderId:null};
+const state={scId:null,sc:null,orderIndex:{},tab:'active',receive:null,changeOrderId:null};
+let unsubSc=null,unsubIdx=null;
 
 function loginRender(){
   document.getElementById('root').innerHTML=`
     <div class="login-wrap"><div class="panel">
       <div class="brand"><div class="logo">С</div><h1>СЦ</h1></div>
       <h2>Вход</h2>
-      <p class="muted small">Введите ID сортировочного центра из админки или отсканируйте QR</p>
+      <p class="muted small">Введите ID сортировочного центра из админки</p>
       <input id="scInput" class="input" placeholder="sc123abc или sc:sc123abc" autocomplete="off"/>
       <div class="err" id="err"></div>
       <button class="btn" id="btnLogin">Войти</button>
@@ -180,8 +191,6 @@ async function doLogin(){
   state.scId=id;state.sc=s.val()||{};
   initSc();
 }
-
-let unsubSc=null,unsubIdx=null;
 function initSc(){
   safeUnsub(unsubSc);safeUnsub(unsubIdx);
   const sRef=db.ref('sortingCenters/'+state.scId);
@@ -218,7 +227,7 @@ function render(){
       <div class="muted small">Клиент: ${esc(o.phone)} · Ячейка: ${esc(o.cell||'—')}</div>
       <div class="muted small">${esc(o.pvzName||'—')} · ${esc(o.pvzCity||'')}</div>
       <div class="row-btns">
-        <button class="btn small blue" data-scanunits="${id}">📷 Скан штук</button>
+        <button class="btn small blue" data-receive="${id}">📷 Приёмка в СЦ</button>
         <button class="btn small" data-changebox="${id}">✎ QR коробки</button>
         <button class="btn small ghost" data-showboxqr="${id}">Показать QR</button>
       </div>
@@ -232,7 +241,6 @@ function render(){
         <button class="btn small ghost" id="btnLogout">Выйти</button>
       </div>
     </div>
-    <div style="padding:0 16px 8px"><button class="btn small blue" id="btnBoxFinder">🔍 Найти по QR коробки</button></div>
     <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}</div>
     <div class="content">${content}</div>`;
   const lg=document.getElementById('btnLogout');
@@ -242,91 +250,36 @@ function render(){
     state.scId=null;state.sc=null;
     loginRender();
   };
-  const bf=document.getElementById('btnBoxFinder');
-  if(bf)bf.onclick=()=>{
-    document.getElementById('boxFindInput').value='';
-    document.getElementById('boxFindResults').innerHTML='';
-    openModal('scanBoxModal');
-    setTimeout(()=>document.getElementById('boxFindInput').focus(),100);
-  };
 }
 
-/* ---------- ПОИСК ЗАКАЗОВ ПО КОДУ КОРОБКИ (переиспользование) ---------- */
-async function findOrdersByBox(code){
-  const ids=new Set();
-  try{
-    const histSnap=await db.ref('boxHistory/'+code).once('value');
-    if(histSnap.exists())Object.keys(histSnap.val()||{}).forEach(id=>ids.add(id));
-  }catch(e){}
-  try{
-    const idxSnap=await db.ref('boxIndex/'+code).once('value');
-    if(idxSnap.exists()&&idxSnap.val().orderId)ids.add(idxSnap.val().orderId);
-  }catch(e){}
-  return Array.from(ids).filter(id=>state.orderIndex[id]);
+/* ---------- ПРИЁМКА В СЦ ---------- */
+async function openScReceive(orderId){
+  const idx=state.orderIndex[orderId];
+  if(!idx)return;
+  const snap=await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
+  const order=snap.val()||{};
+  const boxCode=order.boxCode||idx.boxCode||'';
+  const address=order.scAddress||order.pvzAddress||(order.pvzName?(order.pvzName+(order.pvzCity?', '+order.pvzCity:'')):'');
+  state.receive={orderId,phone:idx.phone,order,boxCode,address};
+  document.getElementById('scReceiveInfo').innerHTML=
+    `<b>Заказ ${esc(order.code6||idx.code6||'')}</b> · ${esc(idx.phone)}<br>${esc(order.pvzName||'')} ${esc(order.pvzCity||'')}`;
+  document.getElementById('scReceiveBox').value=boxCode;
+  document.getElementById('scReceiveAddress').value=address;
+  document.getElementById('scReceiveUnitInput').value='';
+  renderScReceive();
+  openModal('scReceiveModal');
+  setTimeout(()=>document.getElementById('scReceiveUnitInput').focus(),100);
 }
-
-async function searchBox(){
-  const inp=document.getElementById('boxFindInput');
-  const code=inp.value.trim();
-  if(!code)return;
-  const ids=await findOrdersByBox(code);
-  const res=document.getElementById('boxFindResults');
-  if(!ids.length){
-    res.innerHTML='<div class="muted small">Заказы с этой коробкой не найдены</div>';
-    return;
-  }
-  if(ids.length===1){
-    closeModal('scanBoxModal');
-    openScanUnits(ids[0]);
-    return;
-  }
-  res.innerHTML=ids.map(id=>{
-    const o=state.orderIndex[id];
-    return`<div class="order" data-pick-order="${id}" style="cursor:pointer">
-      <div class="order-head"><b>Код: ${esc(o.code6||'')}</b><span class="badge ${statusClass(o.status)}">${statusLabel(o.status)}</span></div>
-      <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
-      <div class="muted small">Коробка: ${esc(o.boxCode||'—')} · ${new Date(o.ts).toLocaleString('ru-RU')}</div>
-    </div>`;
-  }).join('');
-  res.querySelectorAll('[data-pick-order]').forEach(el=>{
-    el.onclick=()=>{closeModal('scanBoxModal');openScanUnits(el.dataset.pickOrder);};
-  });
-}
-
-/* ---------- СКАН ШТУК (одно сканирование = одна штука) ---------- */
-let lastScan={qr:'',ts:0};
-const SCAN_CD=300;
-
-async function openScanUnits(orderId){
-  const o=state.orderIndex[orderId];
-  if(!o)return;
-  const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
-  const order=oSnap.val()||{};
-  state.scanOrder={orderId,phone:o.phone,order,code6:o.code6};
-
-  // Сохраняем в историю коробки — чтобы один код мог вести на много заказов
-  if(o.boxCode){
-    try{
-      await db.ref('boxHistory/'+o.boxCode+'/'+orderId).update({
-        phone:o.phone,pvzId:o.pvzId||'courier',ts:Date.now()
-      });
-    }catch(e){}
-  }
-
-  renderScanModal();
-  openModal('scanUnitsModal');
-  setTimeout(()=>document.getElementById('unitInput').focus(),100);
-}
-function renderScanModal(){
-  const s=state.scanOrder;
-  if(!s)return;
-  const units=s.order.units||[];
+function renderScReceive(){
+  const r=state.receive;
+  if(!r)return;
+  const units=r.order.units||[];
   const done=units.filter(u=>u&&u.scannedAt).length;
   const total=units.length;
-  document.getElementById('scanTarget').innerHTML=
-    `<b>Заказ ${esc(s.code6||'')}</b> · ${esc(s.phone)}<br>Отсканировано: <b>${done}/${total}</b>`;
-  document.getElementById('scanProg').style.width=(total?Math.round(done/total*100):0)+'%';
-  document.getElementById('unitList').innerHTML=units.length?units.map(u=>{
+  document.getElementById('scReceiveProg').style.width=(total?Math.round(done/total*100):0)+'%';
+  document.getElementById('scReceiveTarget').innerHTML=
+    `Отсканировано: <b>${done}/${total}</b>`;
+  document.getElementById('scReceiveUnits').innerHTML=units.length?units.map(u=>{
     const ok=u&&u.scannedAt;
     return`<div class="unit-row">
       <span>${ok?'✅':'⬜'} ${esc(u.name||'—')}</span>
@@ -334,60 +287,69 @@ function renderScanModal(){
     </div>`;
   }).join(''):'<div class="muted small">В заказе нет штук</div>';
 }
-async function applyUnitScan(){
-  const s=state.scanOrder;
-  if(!s)return;
-  const inp=document.getElementById('unitInput');
-  const qr=inp.value.trim();
+async function saveScUnits(){
+  const r=state.receive;
+  if(!r)return;
+  await db.ref('users/'+r.phone+'/orders/'+r.orderId+'/units').set(r.order.units||[]);
+}
+async function applyScUnit(qr){
+  const r=state.receive;
+  if(!r)return;
+  qr=String(qr||'').trim();
   if(!qr)return;
-  const now=Date.now();
-  if(qr===lastScan.qr&&now-lastScan.ts<SCAN_CD){inp.value='';return;}
-  lastScan={qr,ts:now};
-
-  const unitsRef=db.ref('users/'+s.phone+'/orders/'+s.orderId+'/units');
+  const units=r.order.units||[];
   let hit=null;
-  await unitsRef.transaction(units=>{
-    hit=null;
-    if(!units)return units;
-    for(let i=0;i<units.length;i++){
-      const u=units[i];
-      if(u&&u.qr===qr&&!u.scannedAt){
-        u.scannedAt=now;
-        hit={name:u.name,index:i};
-        break;
-      }
+  for(let i=0;i<units.length;i++){
+    const u=units[i];
+    if(u&&u.qr===qr&&!u.scannedAt){
+      u.scannedAt=Date.now();
+      hit=u;
+      break;
     }
-    return units;
-  });
-  inp.value='';
-
-  if(!hit){toast('Не найдено или уже отсканировано: '+qr,'err');return;}
-
-  const freshSnap=await db.ref('users/'+s.phone+'/orders/'+s.orderId+'/units').once('value');
-  const units=freshSnap.val()||[];
-  const done=units.filter(u=>u&&u.scannedAt).length;
-  const total=units.length;
-  s.order.units=units;
-  renderScanModal();
-
-  if(done===total){
-    const updates={};
-    updates['users/'+s.phone+'/orders/'+s.orderId+'/status']='transit';
-    updates['orderIndex/'+s.orderId+'/status']='transit';
-    if(s.code6)updates['codeIndex/'+s.code6+'/status']='transit';
-    const o=state.orderIndex[s.orderId];
-    if(o&&o.boxCode)updates['boxIndex/'+o.boxCode+'/status']='transit';
-    await db.ref().update(updates);
-    toast(`✅ ${hit.name}: ${done}/${total} — заказ укомплектован`,'ok');
-    setTimeout(()=>closeModal('scanUnitsModal'),700);
-  }else{
-    toast(`✅ ${hit.name}: ${done}/${total}`,'ok');
   }
+  if(!hit){toast('Не найдено или уже отсканировано: '+qr,'err');return;}
+  await saveScUnits();
+  renderScReceive();
+  const done=units.filter(u=>u&&u.scannedAt).length;
+  toast(`✅ ${hit.name||'Товар'}: ${done}/${units.length}`,'ok');
+}
+async function finishScReceive(){
+  const r=state.receive;
+  if(!r)return;
+  const boxCode=document.getElementById('scReceiveBox').value.trim();
+  const address=document.getElementById('scReceiveAddress').value.trim();
+  if(!boxCode){toast('Отсканируйте код коробки','err');return;}
+  const units=r.order.units||[];
+  const done=units.filter(u=>u&&u.scannedAt).length;
+  if(done<units.length){
+    if(!confirm(`Отсканировано ${done} из ${units.length}. Завершить приёмку?`))return;
+  }
+  const now=Date.now();
+  const oldBox=r.order.boxCode||'';
+  const updates={};
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/units']=units;
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/boxCode']=boxCode;
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/scAddress']=address;
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/status']='transit';
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/scAcceptedAt']=now;
+  updates['orderIndex/'+r.orderId+'/status']='transit';
+  updates['orderIndex/'+r.orderId+'/boxCode']=boxCode;
+  updates['orderIndex/'+r.orderId+'/scAddress']=address;
+  if(r.order.code6)updates['codeIndex/'+r.order.code6+'/status']='transit';
+  if(oldBox&&oldBox!==boxCode){
+    const oldIdx=await db.ref('boxIndex/'+oldBox).once('value');
+    if(oldIdx.exists()&&oldIdx.val().orderId===r.orderId)updates['boxIndex/'+oldBox]=null;
+  }
+  updates['boxIndex/'+boxCode]={orderId:r.orderId,phone:r.phone,pvzId:r.order.pvzId||'courier'};
+  updates['boxHistory/'+boxCode+'/'+r.orderId]={phone:r.phone,pvzId:r.order.pvzId||'courier',ts:now};
+  await db.ref().update(updates);
+  toast('Приёмка в СЦ завершена','ok');
+  closeModal('scReceiveModal');
+  state.receive=null;
 }
 
-/* ---------- СМЕНА QR КОРОБКИ (без проверки занятости) ---------- */
+/* ---------- СМЕНА QR КОРОБКИ (быстрая) ---------- */
 function genBoxCode(){return 'box'+String(Math.floor(Math.random()*1e9)).padStart(9,'0');}
-
 function openBoxChange(orderId){
   state.changeOrderId=orderId;
   const o=state.orderIndex[orderId];
@@ -404,9 +366,11 @@ async function saveBoxChange(){
   if(!idx){toast('Заказ не найден','err');return;}
   const oldCode=idx.boxCode||'';
   if(val===oldCode){closeModal('boxChangeModal');return;}
-
   const updates={};
-  if(oldCode)updates['boxIndex/'+oldCode]=null;
+  if(oldCode){
+    const oldIdx=await db.ref('boxIndex/'+oldCode).once('value');
+    if(oldIdx.exists()&&oldIdx.val().orderId===orderId)updates['boxIndex/'+oldCode]=null;
+  }
   updates['boxIndex/'+val]={orderId,phone:idx.phone,pvzId:idx.pvzId||'courier'};
   updates['boxHistory/'+val+'/'+orderId]={phone:idx.phone,pvzId:idx.pvzId||'courier',ts:Date.now()};
   updates['orderIndex/'+orderId+'/boxCode']=val;
@@ -424,22 +388,35 @@ function showBoxQr(orderId){
 }
 
 /* ---------- ОБРАБОТЧИКИ ---------- */
-document.getElementById('btnUnitAdd').onclick=applyUnitScan;
-document.getElementById('unitInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyUnitScan();});
-document.getElementById('btnBoxGen').onclick=async()=>{
+document.getElementById('scReceiveBoxScan').onclick=()=>{
+  openScanner('Сканировать код коробки','Наведите камеру на QR коробки или введите код',code=>{
+    document.getElementById('scReceiveBox').value=code.trim();
+    if(state.receive)state.receive.boxCode=code.trim();
+    closeScanner();
+  });
+};
+document.getElementById('scReceiveUnitScan').onclick=()=>{
+  openScanner('Сканировать товар','Наведите камеру на QR товара или введите код',code=>{
+    applyScUnit(code);
+  });
+};
+document.getElementById('scReceiveUnitInput').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();applyScUnit(e.target.value);e.target.value='';}
+});
+document.getElementById('scReceiveFinish').onclick=finishScReceive;
+
+document.getElementById('btnBoxGen').onclick=()=>{
   document.getElementById('boxChangeInput').value=genBoxCode();
 };
 document.getElementById('btnBoxSave').onclick=saveBoxChange;
-document.getElementById('btnBoxFind').onclick=searchBox;
-document.getElementById('boxFindInput').addEventListener('keydown',e=>{if(e.key==='Enter')searchBox();});
 
 document.addEventListener('click',async(e)=>{
   const cl=e.target.closest('[data-close]');
   if(cl){closeModal(cl.dataset.close);return;}
   const tab=e.target.closest('[data-tab]');
   if(tab){state.tab=tab.dataset.tab;render();return;}
-  const su=e.target.closest('[data-scanunits]');
-  if(su){openScanUnits(su.dataset.scanunits);return;}
+  const rv=e.target.closest('[data-receive]');
+  if(rv){openScReceive(rv.dataset.receive);return;}
   const cb=e.target.closest('[data-changebox]');
   if(cb){openBoxChange(cb.dataset.changebox);return;}
   const sb=e.target.closest('[data-showboxqr]');
