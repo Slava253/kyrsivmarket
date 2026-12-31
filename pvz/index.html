@@ -1,9 +1,7 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
-<meta name="theme-color" content="#0b1020"/>
+<!DOCTYPE html><html lang="ru"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1020">
 <title>Курсив Маркет — ПВЗ</title>
 <style>
 :root{--bg:#0b1020;--card:#141b33;--card2:#1b2444;--text:#e8ecff;--muted:#8b95c2;
@@ -91,10 +89,24 @@ h2{font-size:20px;margin:0 0 12px}
 .pay-icon{font-size:52px;line-height:1;margin-bottom:12px}
 .pay-box.ok .pay-title{color:var(--ok)}
 .pay-box.err .pay-title{color:var(--err)}
+/* Озвучка — кнопка в шапке */
+.voice-toggle{background:transparent;border:1px solid var(--border);color:var(--muted);
+  width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:18px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;padding:0;transition:.15s;flex-shrink:0}
+.voice-toggle:hover{background:var(--card);color:var(--text)}
+.voice-toggle.off{opacity:.45}
 </style>
 </head>
 <body>
-<div class="wrap" id="root"></div>
+<div class="wrap" id="root">
+    <div class="login-wrap"><div class="panel">
+      <div class="brand"><div class="logo">П</div><h1>ПВЗ</h1></div>
+      <h2>Вход</h2>
+      <input id="loginInput" class="input" placeholder="Логин" autocomplete="off">
+      <input id="passInput" class="input" type="password" placeholder="Пароль">
+      <div class="err" id="err"></div>
+      <button class="btn" id="btnLogin">Войти</button>
+    </div></div></div>
 
 <div id="pvzReceiveModal" class="modal"><div class="modal-body">
   <div class="modal-head"><b>Приёмка коробки</b><button class="close-btn" data-close="pvzReceiveModal">✕</button></div>
@@ -103,7 +115,7 @@ h2{font-size:20px;margin:0 0 12px}
   <div class="prog"><div id="pvzReceiveProg" style="width:0"></div></div>
   <div id="pvzReceiveTarget" class="muted small" style="margin-bottom:10px"></div>
   <div style="display:flex;gap:8px;margin-bottom:10px">
-    <input id="pvzReceiveUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off"/>
+    <input id="pvzReceiveUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off">
     <button class="btn small blue" id="pvzReceiveUnitScan" style="flex:0 0 auto">📷 Сканировать</button>
   </div>
   <div id="pvzReceiveUnits" style="margin-bottom:12px"></div>
@@ -139,6 +151,77 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 db.goOnline();
+
+/* ================================================================
+   ОЗВУЧКА (Web Speech API)
+   ================================================================ */
+const VOICE_KEY = 'mkt_pvz_voice';
+let voiceEnabled = (localStorage.getItem(VOICE_KEY) !== '0');
+let ruVoice = null;
+
+function initVoices(){
+  if(!('speechSynthesis' in window)) return;
+  const vs = window.speechSynthesis.getVoices();
+  if(!vs.length) return;
+  ruVoice = vs.find(v=>v.lang && v.lang.startsWith('ru')) || null;
+}
+if('speechSynthesis' in window){
+  window.speechSynthesis.addEventListener('voiceschanged', initVoices);
+  initVoices();
+}
+
+function pluralItems(n){
+  n = Math.abs(parseInt(n)||0) % 100;
+  const n1 = n % 10;
+  if(n >= 11 && n <= 19) return 'товаров';
+  if(n1 === 1) return 'товар';
+  if(n1 >= 2 && n1 <= 4) return 'товара';
+  return 'товаров';
+}
+
+function announce(text){
+  if(!voiceEnabled) return;
+  if(!('speechSynthesis' in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ru-RU';
+    u.rate = 0.95;
+    u.pitch = 1;
+    u.volume = 1;
+    if(ruVoice) u.voice = ruVoice;
+    window.speechSynthesis.speak(u);
+  }catch(e){ console.warn('[voice]', e); }
+}
+
+function announceOrder(order, action, opts){
+  opts = opts || {};
+  const parts = ['Заказ'];
+  if(opts.spell) parts.push(order.code6 || order.id);
+  if(order.cell) parts.push('ячейка ' + order.cell);
+  const units = order.units || [];
+  const count = opts.count != null ? opts.count : units.length;
+  if(count > 0) parts.push(count + ' ' + pluralItems(count));
+  parts.push(action);
+  announce(parts.join(', '));
+}
+
+function toggleVoice(){
+  voiceEnabled = !voiceEnabled;
+  localStorage.setItem(VOICE_KEY, voiceEnabled ? '1' : '0');
+  updateVoiceBtn();
+  if(voiceEnabled) announce('Озвучка включена');
+  else if('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function updateVoiceBtn(){
+  const b = document.getElementById('voiceBtn');
+  if(!b) return;
+  b.textContent = voiceEnabled ? '🔊' : '🔇';
+  b.classList.toggle('off', !voiceEnabled);
+  b.title = voiceEnabled ? 'Озвучка включена' : 'Озвучка выключена';
+}
+/* ================================================================ */
 
 const fmt = n => new Intl.NumberFormat('ru-RU').format(Number(n)||0) + ' ₽';
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -322,11 +405,16 @@ function render(){
       <div class="logo-sm">Курсив <span>Маркет</span></div>
       <div style="display:flex;align-items:center;gap:8px">
         <div class="muted small">${esc(state.pvz.name||'')}</div>
+        <button class="voice-toggle" id="voiceBtn" title="Вкл/выкл озвучку">🔊</button>
         <button class="btn small ghost" id="btnLogout">Выйти</button>
       </div>
     </div>
     <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}</div>
     <div class="content">${content}</div>`;
+
+  updateVoiceBtn();
+  const vb=document.getElementById('voiceBtn');
+  if(vb)vb.onclick=toggleVoice;
 
   const lg=document.getElementById('btnLogout');
   if(lg)lg.onclick=()=>{
@@ -370,6 +458,23 @@ function render(){
   if(isui)isui.addEventListener('keydown',e=>{
     if(e.key==='Enter'){e.preventDefault();applyIssueScan(e.target.value);e.target.value='';}
   });
+
+  // Привязка кнопок приёмки/выдачи, если их модалки открыты
+  const rfu=document.getElementById('pvzReceiveUnitScan');
+  if(rfu)rfu.onclick=()=>{
+    openScanner('Сканировать товар','QR товара',code=>{applyPvzReceiveScan(code);});
+  };
+  const rfui=document.getElementById('pvzReceiveUnitInput');
+  if(rfui)rfui.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();applyPvzReceiveScan(e.target.value);e.target.value='';}
+  });
+  const rff=document.getElementById('pvzReceiveFinish');
+  if(rff)rff.onclick=finishPvzReceive;
+
+  const isf=document.getElementById('issueFinish');
+  if(isf)isf.onclick=finishIssue;
+  const isc=document.getElementById('issueCancel');
+  if(isc)isc.onclick=()=>{state.issue=null;render();};
 }
 
 /* ---------- ПРИЁМКА КОРОБКИ В ПВЗ ---------- */
@@ -419,6 +524,8 @@ async function openPvzReceive(orderId){
   document.getElementById('pvzReceiveUnitInput').value='';
   renderPvzReceive();
   openModal('pvzReceiveModal');
+  // 🔊 Озвучка при открытии приёмки — сообщаем номер ячейки
+  announce('Приёмка, ячейка ' + cell);
   setTimeout(()=>document.getElementById('pvzReceiveUnitInput').focus(),100);
 }
 function renderPvzReceive(){
@@ -480,6 +587,12 @@ async function finishPvzReceive(){
   if(r.order.boxCode)updates['boxIndex/'+r.order.boxCode+'/status']='ready';
   await db.ref().update(updates);
   toast('Приёмка завершена. Ячейка: '+r.cell,'ok');
+  // 🔊 Озвучка: заказ принят, ячейка, количество
+  announceOrder(
+    {cell: r.cell, units: units, code6: r.order.code6 || ''},
+    'принят в ПВЗ',
+    { count: units.length }
+  );
   closeModal('pvzReceiveModal');
   state.receive=null;
 }
@@ -580,6 +693,10 @@ async function processIssueCode(code){
   const order=snap.val()||{};
   state.issue={orderId,phone:idx.phone,idx,order};
   render();
+  // 🔊 Озвучка при открытии выдачи: ячейка и количество товаров
+  const cell = order.cell || idx.cell || '—';
+  const unitCount = (order.units || []).length;
+  announce('Выдача, ячейка ' + cell + ', ' + unitCount + ' ' + pluralItems(unitCount));
 }
 
 async function applyIssueScan(qr){
@@ -706,188 +823,47 @@ async function finishIssue(){
       payAnimResult(false,'Не удалось списать деньги',failReason);
       const choice=await new Promise(resolve=>{
         document.getElementById('payActions').style.display='block';
-        const cashBtn=document.getElementById('payCashBtn');
-        const cancelBtn=document.getElementById('payCancelBtn');
-        const cleanup=()=>{cashBtn.onclick=null;cancelBtn.onclick=null;};
-        cashBtn.onclick=()=>{cleanup();resolve('cash');};
-        cancelBtn.onclick=()=>{cleanup();resolve('cancel');};
+        document.getElementById('payCashBtn').onclick=()=>{payAnimHide();resolve('cash');};
+        document.getElementById('payCancelBtn').onclick=()=>{payAnimHide();resolve('cancel');};
       });
-      if(choice==='cancel'){payAnimHide();return;}
+      if(choice==='cancel')return;
       paidBy='cash';
-      payAnimHide();
     }
   }
 
-  await finalizeIssue(iss,units,issuedIdx,refusedIdx,unpaidIssued,paidBy,refundSum,returnReason);
-}
-
-async function finalizeIssue(iss,units,issuedIdx,refusedIdx,unpaidIssued,paidBy,refundSum,returnReason){
   const now=Date.now();
-  if(paidBy){
-    for(const i of unpaidIssued){
-      units[i].paidAt=now;
-      units[i].paidBy=paidBy;
-    }
-  }
-
-  const ps=paymentSummary({...iss.order,units});
-  let payStatus;
-  if(ps.all)payStatus='paid';
-  else if(ps.any)payStatus='partial';
-  else payStatus='unpaid';
-
-  let newStatus;
-  if(refusedIdx.length===units.length)newStatus='returned';
-  else if(refusedIdx.length>0)newStatus='partially_returned';
-  else newStatus='issued';
-
   const updates={};
   updates['users/'+iss.phone+'/orders/'+iss.orderId+'/units']=units;
-  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/status']=newStatus;
-  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/paymentStatus']=payStatus;
-  updates['orderIndex/'+iss.orderId+'/status']=newStatus;
-  updates['orderIndex/'+iss.orderId+'/paymentStatus']=payStatus;
-  if(iss.order.code6){
-    updates['codeIndex/'+iss.order.code6+'/status']=newStatus;
-    updates['codeIndex/'+iss.order.code6+'/paymentStatus']=payStatus;
-  }
-  if(iss.order.boxCode){
-    updates['boxIndex/'+iss.order.boxCode+'/status']=newStatus;
-  }
-  if(issuedIdx.length)updates['users/'+iss.phone+'/orders/'+iss.orderId+'/issuedAt']=now;
+  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/issuedAt']=now;
+  updates['orderIndex/'+iss.orderId+'/status']='issued';
+  if(iss.order.code6)updates['codeIndex/'+iss.order.code6+'/status']='issued';
 
-  if(refusedIdx.length){
-    const productIds=Array.from(new Set(refusedIdx.map(i=>units[i]&&units[i].productId).filter(Boolean)));
-    updates['users/'+iss.phone+'/orders/'+iss.orderId+'/return']={
-      reason:returnReason||'Отказ при получении',
-      items:productIds,
-      units:refusedIdx,
-      status:'done',
-      doneAt:now,
-      ts:now,
-      refund:refundSum||0,
-      source:'pvz_issue_refuse'
-    };
-    updates['orderIndex/'+iss.orderId+'/returnRequested']=true;
+  if(refusedIdx.length>0){
+    updates['users/'+iss.phone+'/orders/'+iss.orderId+'/returnReason']=returnReason;
+    updates['users/'+iss.phone+'/orders/'+iss.orderId+'/returnedUnits']=refusedIdx.map(i=>units[i]);
   }
 
   await db.ref().update(updates);
-  if(refusedIdx.length){
-    toast('Выдача завершена. Возврат: '+fmt(refundSum||0),'ok');
-  }else{
-    toast('Заказ выдан'+(paidBy==='cash'?' (наличные)':''),'ok');
+  toast('Выдача завершена','ok');
+
+  // 🔊 Озвучка после выдачи
+  const cell = iss.order.cell || iss.idx.cell || '—';
+  if(refusedIdx.length === 0){
+    announce('Выдано, ячейка ' + cell + ', ' + issuedIdx.length + ' ' + pluralItems(issuedIdx.length));
+  } else if(issuedIdx.length === 0){
+    announce('Отказ от заказа, ячейка ' + cell + ', ' + refusedIdx.length + ' ' + pluralItems(refusedIdx.length));
+  } else {
+    announce('Выдано ' + issuedIdx.length + ' ' + pluralItems(issuedIdx.length) +
+             ', отказ ' + refusedIdx.length + ' ' + pluralItems(refusedIdx.length) +
+             ', ячейка ' + cell);
   }
-  payAnimHide();
+
   state.issue=null;
   render();
 }
 
-/* ---------- РУЧНОЙ ВОЗВРАТ ИЗ ИСТОРИИ ---------- */
-async function openReturn(orderId){
-  const o=state.orders[orderId];
-  if(!o)return;
-  const oSnap=await db.ref('users/'+o.phone+'/orders/'+orderId).once('value');
-  const order=oSnap.val()||{};
-  const units=order.units||[];
-  const ret=order.return||null;
-  const returnedUnits=(ret&&Array.isArray(ret.units))?ret.units:[];
-  const body=document.getElementById('returnModalBody');
-  if(!units.length){
-    body.innerHTML=`<div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
-      <div class="muted small">В заказе нет штук</div>`;
-    openModal('returnModal');return;
-  }
-  const listHtml=units.map((u,i)=>{
-    const done=returnedUnits.includes(i);
-    return`<label class="check-row">
-      <input type="checkbox" data-ret-unit="${i}" ${done?'checked':''} ${done?'disabled':''}/>
-      <span style="flex:1;font-size:13px">${esc(u.name||'Товар')}</span>
-      <span class="muted small">${esc(u.qr||'')}</span>
-    </label>`;
-  }).join('');
-  body.innerHTML=`
-    <div class="modal-head"><b>Возврат</b><button class="close-btn" data-close="returnModal">✕</button></div>
-    <p class="muted small" style="margin:0 0 10px">Отметьте товары, которые возвращает клиент</p>
-    <div id="returnUnitsBox">${listHtml}</div>
-    <h3 style="margin-top:14px;font-size:15px;color:var(--muted)">Причина</h3>
-    <select id="returnReason" class="input">
-      <option value="">Выберите причину…</option>
-      <option value="Брак">Брак</option>
-      <option value="Не подошёл товар">Не подошёл товар</option>
-      <option value="Не соответствует описанию">Не соответствует описанию</option>
-      <option value="Повреждён при доставке">Повреждён при доставке</option>
-      <option value="Иное">Иное</option>
-    </select>
-    <button class="btn ok" id="btnReturnConfirm">Подтвердить возврат</button>
-  `;
-  if(ret&&ret.reason){
-    const sel=document.getElementById('returnReason');
-    if([...sel.options].some(opt=>opt.value===ret.reason))sel.value=ret.reason;
-  }
-  document.getElementById('btnReturnConfirm').onclick=async()=>{
-    const selected=Array.from(body.querySelectorAll('[data-ret-unit]:checked'))
-      .filter(c=>!c.disabled).map(c=>Number(c.dataset.retUnit));
-    const allSelected=Array.from(new Set([...returnedUnits,...selected]));
-    if(!allSelected.length){toast('Выберите хотя бы один товар','err');return;}
-    const reason=document.getElementById('returnReason').value||(ret&&ret.reason)||'Возврат в ПВЗ';
-    const productIds=Array.from(new Set(allSelected.map(i=>units[i]&&units[i].productId).filter(Boolean)));
-    const full=allSelected.length>=units.length;
-    const newStatus=full?'returned':'partially_returned';
-
-    let refundSum=0;
-    for(const i of allSelected){
-      const u=units[i];
-      if(u&&unitIsPaid(order,u))refundSum+=priceOfUnit(order,u);
-    }
-    if(refundSum>0){
-      try{await db.ref('users/'+o.phone+'/wallet').transaction(w=>(Number(w)||0)+refundSum);}catch(e){}
-    }
-
-    const updates={};
-    updates['users/'+o.phone+'/orders/'+orderId+'/return']={
-      reason,items:productIds,units:allSelected,status:'done',doneAt:Date.now(),ts:(ret&&ret.ts)||Date.now(),refund:refundSum||0
-    };
-    updates['users/'+o.phone+'/orders/'+orderId+'/status']=newStatus;
-    updates['orderIndex/'+orderId+'/status']=newStatus;
-    if(o.code6)updates['codeIndex/'+o.code6+'/status']=newStatus;
-    if(o.boxCode)updates['boxIndex/'+o.boxCode+'/status']=newStatus;
-    await db.ref().update(updates);
-    toast('Возврат оформлен'+(refundSum>0?' · возврат '+fmt(refundSum):''),'ok');
-    closeModal('returnModal');
-  };
-  openModal('returnModal');
-}
-
-/* ---------- ОБРАБОТЧИКИ ---------- */
-document.getElementById('pvzReceiveUnitScan').onclick=()=>{
-  openScanner('Сканировать товар','Наведите камеру на QR товара или введите код',code=>{
-    applyPvzReceiveScan(code);
-  });
-};
-document.getElementById('pvzReceiveUnitInput').addEventListener('keydown',e=>{
-  if(e.key==='Enter'){e.preventDefault();applyPvzReceiveScan(e.target.value);e.target.value='';}
-});
-document.getElementById('pvzReceiveFinish').onclick=finishPvzReceive;
-
-document.addEventListener('click',async(e)=>{
-  const cl=e.target.closest('[data-close]');
-  if(cl){closeModal(cl.dataset.close);return;}
-  const tab=e.target.closest('[data-tab]');
-  if(tab){state.tab=tab.dataset.tab;render();return;}
-  const rv=e.target.closest('[data-receive]');
-  if(rv){openPvzReceive(rv.dataset.receive);return;}
-  const rt=e.target.closest('[data-return]');
-  if(rt){openReturn(rt.dataset.return);return;}
-  const rf=e.target.closest('[data-refuse]');
-  if(rf){toggleRefuse(Number(rf.dataset.refuse));return;}
-  const urf=e.target.closest('[data-unrefuse]');
-  if(urf){toggleRefuse(Number(urf.dataset.unrefuse));return;}
-  if(e.target.id==='issueFinish'){finishIssue();return;}
-  if(e.target.id==='issueCancel'){state.issue=null;render();return;}
-});
-
-/* ---------- BOOT ---------- */
-(function boot(){
+/* ---- Запуск ---- */
+(function(){
   const saved=localStorage.getItem('mkt_pvz_login');
   if(saved){
     db.ref('pvzLogins/'+saved).once('value').then(s=>{
@@ -897,5 +873,4 @@ document.addEventListener('click',async(e)=>{
   }else loginRender();
 })();
 </script>
-</body>
-</html>
+</body></html>
