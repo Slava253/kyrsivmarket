@@ -190,7 +190,6 @@ function updateVoiceBtn(){
   if(!b) return;
   b.textContent = voiceEnabled ? '🔊' : '🔇';
   b.classList.toggle('off', !voiceEnabled);
-  b.title = voiceEnabled ? 'Озвучка включена' : 'Озвучка выключена';
 }
 
 /* ============ УТИЛИТЫ ============ */
@@ -249,7 +248,7 @@ function priceOfUnit(order,u){
 const state={pvzId:null,pvz:null,orders:{},tab:'receive',receive:null,issue:null,return:null};
 let unsubPvz=null,unsubIdx=null;
 
-/* ============ ДЕЛЕГИРОВАНИЕ КЛИКОВ (клик) ============ */
+/* ============ ДЕЛЕГИРОВАНИЕ КЛИКОВ ============ */
 document.addEventListener('click', e => {
   const t = e.target;
   if(!t || !t.closest) return;
@@ -269,10 +268,9 @@ document.addEventListener('click', e => {
   if(recEl){ openPvzReceive(recEl.dataset.receive); return; }
 
   const retEl = t.closest('[data-return]');
-  if(retEl){ openReturnModal(retEl.dataset.return); return; }
+  if(retEl){ openReturnModal(retEl.dataset.return, null, null); return; }
 });
 
-/* ============ ДЕЛЕГИРОВАНИЕ ИЗМЕНЕНИЙ (чекбоксы) ============ */
 document.addEventListener('change', e => {
   const t = e.target;
   if(!t || !t.closest) return;
@@ -348,13 +346,12 @@ function render(){
   if(!state.pvzId||!state.pvz){loginRender();return;}
   const incoming=Object.entries(state.orders).filter(([,o])=>o.status==='transit').sort(([,a],[,b])=>b.ts-a.ts);
   const ready=Object.entries(state.orders).filter(([,o])=>o.status==='ready').sort(([,a],[,b])=>b.ts-a.ts);
-  const returnable=Object.entries(state.orders).filter(([,o])=>['issued','partially_returned'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts);
   const history=Object.entries(state.orders).filter(([,o])=>['issued','returned','partially_returned'].includes(o.status)).sort(([,a],[,b])=>b.ts-a.ts).slice(0,50);
 
   const tabs=[
     {id:'receive',label:`Приёмка (${incoming.length})`},
     {id:'issue',label:`Выдача (${ready.length})`},
-    {id:'return',label:`Возврат (${returnable.length})`},
+    {id:'return',label:'Возврат'},
     {id:'history',label:'История'}
   ];
 
@@ -395,24 +392,18 @@ function render(){
   if(state.tab==='return'){
     content=`<h2>Возврат товаров</h2>
       <div style="display:flex;gap:8px;margin-bottom:12px">
-        <input id="returnQrInput" class="input" style="margin-bottom:0" placeholder="QR клиента или 6-значный код" autocomplete="off"/>
+        <input id="returnQrInput" class="input" style="margin-bottom:0" placeholder="QR возврата клиента (ret:…)" autocomplete="off"/>
         <button class="btn small blue" id="returnQrScan" style="flex:0 0 auto">📷 Сканировать</button>
       </div>
-      <div class="muted small" style="margin-bottom:12px">Отсканируйте QR клиента или выберите заказ из списка ниже</div>
-      ${!returnable.length?'<div class="empty">Нет выданных заказов для возврата</div>':returnable.map(([id,o])=>{
-        const st=statusClass(o.status);
-        return`<div class="order">
-          <div class="order-head">
-            <span class="muted small">${new Date(o.ts).toLocaleString('ru-RU')}</span>
-            <span class="badge ${st}">${statusLabel(o.status)}</span>
-          </div>
-          <div class="muted small">Код: <b>${esc(o.code6||'')}</b> · Ячейка: ${esc(o.cell||'—')}</div>
-          <div class="muted small">Клиент: ${esc(o.phone)} · ${fmt(o.total)}</div>
-          <div class="row-btns">
-            <button class="btn small warn" data-return="${id}">↩ Оформить возврат</button>
-          </div>
-        </div>`;
-      }).join('')}`;
+      <div class="muted small" style="margin-bottom:12px">
+        Попросите клиента показать <b>QR возврата</b> из приложения. Он начинается с <b>ret:</b> —
+        например, <code style="background:#0f1530;padding:2px 6px;border-radius:4px">ret:-PAFME6abP7dAVX1JCkn</code>.
+        После сканирования откроется окно возврата.
+      </div>
+      <div class="empty">
+        <div style="font-size:36px;margin-bottom:8px">↩</div>
+        Отсканируйте QR возврата клиента,<br>чтобы оформить возврат
+      </div>`;
   }
 
   if(state.tab==='history'){
@@ -445,7 +436,7 @@ function render(){
       <div class="logo-sm">Курсив <span>Маркет</span></div>
       <div style="display:flex;align-items:center;gap:8px">
         <div class="muted small">${esc(state.pvz.name||'')}</div>
-        <button class="voice-toggle" id="voiceBtn" title="Вкл/выкл озвучку">🔊</button>
+        <button class="voice-toggle" id="voiceBtn">🔊</button>
         <button class="btn small ghost" id="btnLogout">Выйти</button>
       </div>
     </div>
@@ -464,7 +455,6 @@ function render(){
     loginRender();
   };
 
-  // Обработчики ввода
   const rb=document.getElementById('receiveBoxScan');
   if(rb)rb.onclick=()=>{
     openScanner('Сканировать коробку','Наведите камеру на QR коробки или введите код',code=>{
@@ -491,7 +481,7 @@ function render(){
 
   const rqs=document.getElementById('returnQrScan');
   if(rqs)rqs.onclick=()=>{
-    openScanner('Сканировать QR клиента','QR из приложения клиента или 6-значный код',code=>{
+    openScanner('Сканировать QR возврата','QR возврата из приложения клиента (ret:…)',code=>{
       processReturnCode(code.trim());
       closeScanner();
     });
@@ -623,7 +613,6 @@ async function finishPvzReceive(){
   if(!r)return;
   const units=r.order.units||[];
   const done=units.filter(u=>u&&u.pvzScannedAt).length;
-  // ВАЖНО: нельзя завершить приёмку, пока не отсканированы ВСЕ товары
   if(done<units.length){
     toast(`Отсканируйте все товары: ${done} из ${units.length}`,'err');
     return;
@@ -665,8 +654,6 @@ function renderIssueBlock(){
   else if(ps.any)payBadge=`<span class="badge pending">Оплачено ${ps.paid}/${ps.total}</span>`;
   else payBadge='<span class="badge unpaid">Не оплачен</span>';
 
-  // Чекбоксы: по умолчанию все отмечены = клиент забирает.
-  // Снятие галочки = отказ от товара.
   const rows=units.map((u,i)=>{
     const isRefused=!!(u&&u.refusedAt);
     const isPaid=unitIsPaid(iss.order,u);
@@ -731,7 +718,6 @@ async function processIssueCode(code){
   if(idx.status!=='ready'){toast('Заказ ещё не принят в ПВЗ (статус: '+statusLabel(idx.status)+')','err');return;}
   const snap=await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
   const order=snap.val()||{};
-  // При открытии выдачи убираем старые отметки refusedAt (на случай повторного открытия)
   if(Array.isArray(order.units)){
     order.units.forEach(u=>{ if(u && u.refusedAt && !u.issuedScannedAt) delete u.refusedAt; });
   }
@@ -752,7 +738,6 @@ async function applyIssueScan(qr){
   for(let i=0;i<units.length;i++){
     const u=units[i];
     if(u&&u.qr===qr){
-      // Сканированный товар = клиент забирает (убираем refusedAt, ставим галочку)
       delete u.refusedAt;
       hit=u; break;
     }
@@ -803,14 +788,12 @@ async function finishIssue(){
   }
 
   const now = Date.now();
-  // Обновляем timestamps в units
   issuedIdx.forEach(i=>{ units[i].issuedScannedAt = now; delete units[i].refusedAt; });
   refusedIdx.forEach(i=>{ units[i].refusedAt = now; delete units[i].issuedScannedAt; });
 
   const unpaidIssued=issuedIdx.filter(i=>!unitIsPaid(iss.order,units[i]));
   const paidRefused=refusedIdx.filter(i=>unitIsPaid(iss.order,units[i]));
 
-  // 1) Возврат за оплаченные отказанные
   let refundSum=0;
   for(const i of paidRefused) refundSum+=priceOfUnit(iss.order,units[i]);
   if(refundSum>0){
@@ -819,7 +802,6 @@ async function finishIssue(){
     }catch(e){console.warn(e);}
   }
 
-  // 2) Списание за неоплаченные выданные
   let needSum=0;
   for(const i of unpaidIssued) needSum+=priceOfUnit(iss.order,units[i]);
 
@@ -865,7 +847,7 @@ async function finishIssue(){
   const updates={};
   updates['users/'+iss.phone+'/orders/'+iss.orderId+'/units']=units;
   updates['users/'+iss.phone+'/orders/'+iss.orderId+'/issuedAt']=now;
-  // ★★★ ГЛАВНЫЙ ФИКС: пишем статус в сам заказ клиента ★★★
+  // ★★★ Главный фикс: пишем статус в сам заказ клиента ★★★
   updates['users/'+iss.phone+'/orders/'+iss.orderId+'/status']='issued';
   updates['orderIndex/'+iss.orderId+'/status']='issued';
   if(iss.order.code6) updates['codeIndex/'+iss.order.code6+'/status']='issued';
@@ -878,7 +860,6 @@ async function finishIssue(){
   await db.ref().update(updates);
   toast('Выдача завершена','ok');
 
-  // Озвучка
   const cell = iss.order.cell || iss.idx.cell || '—';
   let voiceText = '';
   if(refusedIdx.length === 0){
@@ -899,35 +880,83 @@ async function finishIssue(){
   render();
 }
 
-/* ============ ВОЗВРАТ ============ */
-async function processReturnCode(code){
-  if(!code)return;
-  let orderId=null;
-  if(code.startsWith('mkt:'))orderId=code.slice(4);
-  else if(/^\d{6}$/.test(code)){
-    const s=await db.ref('codeIndex/'+code).once('value');
-    if(s.exists())orderId=s.val().orderId;
-  }else if(state.orders[code])orderId=code;
-  if(!orderId){toast('Заказ не найден по коду: '+code,'err');return;}
-  let idx=state.orders[orderId];
-  if(!idx){
-    const s=await db.ref('orderIndex/'+orderId).once('value');
-    if(s.exists())idx=s.val();
+/* ============ ПОИСК ЗАКАЗА ПО QR ВОЗВРАТА ============ */
+async function findOrderByReturnCode(code){
+  code = String(code||'').trim();
+  if(!code) return null;
+  const rawCode = code.replace(/^ret:/, '');
+
+  // 1. Прямые индексы в базе (разные варианты хранения)
+  const paths = ['returnRequests/', 'returnIndex/', 'returnCodes/', 'returns/'];
+  for(const path of paths){
+    for(const c of [code, rawCode]){
+      try{
+        const snap = await db.ref(path + c).once('value');
+        if(snap.exists()){
+          const r = snap.val();
+          if(r && r.orderId){
+            return { orderId: r.orderId, phone: r.phone || null, request: r };
+          }
+        }
+      }catch(e){ /* игнорируем */ }
+    }
   }
-  if(!idx||idx.pvzId!==state.pvzId){toast('Заказ не относится к вашему ПВЗ','err');return;}
+
+  // 2. Поиск по orderIndex (вдруг там клиент записал код возврата в поле)
+  for(const [id, o] of Object.entries(state.orders)){
+    if(o && (o.returnCode === code || o.returnCode === rawCode)){
+      return { orderId: id, phone: o.phone };
+    }
+  }
+
+  return null;
+}
+
+async function processReturnCode(code){
+  code = String(code||'').trim();
+  if(!code){
+    toast('Пустой QR','err');
+    return;
+  }
+
+  const found = await findOrderByReturnCode(code);
+  if(!found){
+    toast('QR возврата не найден или недействителен','err');
+    return;
+  }
+
+  const { orderId, phone, request } = found;
+
+  // Проверяем, что заказ относится к нашему ПВЗ и можно вернуть
+  let idx = state.orders[orderId];
+  if(!idx){
+    const s = await db.ref('orderIndex/' + orderId).once('value');
+    if(s.exists()) idx = s.val();
+  }
+  if(!idx){
+    toast('Заказ не найден','err');
+    return;
+  }
+  if(idx.pvzId !== state.pvzId){
+    toast('Заказ не относится к вашему ПВЗ','err');
+    return;
+  }
   if(!['issued','partially_returned'].includes(idx.status)){
     toast('Возврат возможен только для выданных заказов','err');
     return;
   }
-  openReturnModal(orderId);
+
+  await openReturnModal(orderId, phone || idx.phone, request);
 }
 
-async function openReturnModal(orderId){
+/* ============ МОДАЛКА ВОЗВРАТА ============ */
+async function openReturnModal(orderId, phone, request){
   const idx = state.orders[orderId];
   if(!idx){ toast('Заказ не найден','err'); return; }
-  const snap = await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
+  const realPhone = phone || idx.phone;
+  const snap = await db.ref('users/' + realPhone + '/orders/' + orderId).once('value');
   const order = snap.val() || {};
-  state.return = { orderId, phone: idx.phone, idx, order };
+  state.return = { orderId, phone: realPhone, idx, order, request: request || null };
   renderReturnModal();
   openModal('returnModal');
 }
@@ -937,6 +966,21 @@ function renderReturnModal(){
   if(!r) return;
   const units = r.order.units || [];
   const cell = r.order.cell || r.idx.cell || '—';
+
+  // Что клиент указал в заявке (если есть)
+  let requestedQrs = null;
+  if(r.request){
+    const ru = r.request.units || r.request.items || r.request.qrs || r.request.products;
+    if(Array.isArray(ru) && ru.length){
+      requestedQrs = new Set();
+      ru.forEach(x => {
+        if(typeof x === 'string') requestedQrs.add(x);
+        else if(x && x.qr) requestedQrs.add(x.qr);
+        else if(x && x.id) requestedQrs.add(x.id);
+      });
+    }
+  }
+
   const returnable = units.filter(u => u && u.issuedScannedAt && !u.returnedAt);
 
   if(!returnable.length){
@@ -957,13 +1001,27 @@ function renderReturnModal(){
     const alreadyReturned = !!u.returnedAt;
     const isPaid = unitIsPaid(r.order, u);
     const price = priceOfUnit(r.order, u);
+
+    // Галочка по умолчанию: если клиент указал конкретные товары — только они, иначе все
+    let checked = !alreadyReturned;
+    if(requestedQrs !== null){
+      checked = requestedQrs.has(u.qr) || requestedQrs.has(u.productId);
+    }
+    if(alreadyReturned) checked = true;
+
     return `<label class="check-row">
-      <input type="checkbox" data-return-unit="${i}" ${alreadyReturned?'checked disabled':''}>
+      <input type="checkbox" data-return-unit="${i}" ${checked?'checked':''} ${alreadyReturned?'disabled':''}>
       <span style="flex:1">${esc(u.name||'—')} · ${fmt(price)} ${isPaid?'💳':'💵'}
         ${alreadyReturned?'<span class="badge returned" style="margin-left:4px">Уже возвращён</span>':''}
       </span>
     </label>`;
   }).join('');
+
+  const defaultReason = (r.request && r.request.reason) || 'Отказ при получении';
+  const reasons = ['Отказ при получении', 'Не подошёл товар', 'Брак', 'Не соответствует описанию', 'Повреждён при доставке', 'Иное'];
+  const reasonOpts = reasons.map(opt =>
+    `<option value="${esc(opt)}" ${opt === defaultReason ? 'selected' : ''}>${esc(opt)}</option>`
+  ).join('');
 
   document.getElementById('returnModalBody').innerHTML = `
     <div class="modal-head"><b>Возврат — ${esc(r.order.code6||'')}</b>
@@ -972,6 +1030,10 @@ function renderReturnModal(){
     <div class="muted small" style="margin-bottom:10px">Клиент: ${esc(r.phone)}</div>
     <div class="muted small" style="margin-bottom:6px">Отметьте товары к возврату:</div>
     <div style="margin-bottom:12px">${rows}</div>
+    <div class="muted small" style="margin-bottom:4px">Причина возврата:</div>
+    <select id="returnReason" class="input">
+      ${reasonOpts}
+    </select>
     <button class="btn ok" id="returnFinish">Оформить возврат</button>
     <button class="btn ghost" data-close="returnModal" style="margin-top:6px">Отмена</button>
   `;
@@ -993,12 +1055,16 @@ async function finishReturn(){
     return;
   }
 
+  const reasonEl = document.getElementById('returnReason');
+  const reason = (reasonEl && reasonEl.value) || 'Возврат';
+
   const now = Date.now();
   let refundSum = 0;
   checkedIndices.forEach(i => {
     const u = units[i];
     if(!u) return;
     u.returnedAt = now;
+    u.returnReason = reason;
     if(unitIsPaid(r.order, u)){
       refundSum += priceOfUnit(r.order, u);
     }
@@ -1017,10 +1083,23 @@ async function finishReturn(){
   updates['users/'+r.phone+'/orders/'+r.orderId+'/units'] = units;
   updates['users/'+r.phone+'/orders/'+r.orderId+'/status'] = newStatus;
   updates['users/'+r.phone+'/orders/'+r.orderId+'/returnedAt'] = now;
+  updates['users/'+r.phone+'/orders/'+r.orderId+'/returnReason'] = reason;
   updates['orderIndex/'+r.orderId+'/status'] = newStatus;
   if(r.order.code6) updates['codeIndex/'+r.order.code6+'/status'] = newStatus;
 
   await db.ref().update(updates);
+
+  // Удаляем заявку на возврат, если она была
+  if(r.request){
+    const code = r.request.code || r.request.returnCode || '';
+    const rawCode = code.replace(/^ret:/, '');
+    for(const path of ['returnRequests/', 'returnIndex/', 'returnCodes/', 'returns/']){
+      for(const c of [code, rawCode]){
+        if(!c) continue;
+        try{ await db.ref(path + c).remove(); }catch(e){ /* игнорируем */ }
+      }
+    }
+  }
 
   const cell = r.order.cell || r.idx.cell || '—';
   const count = checkedIndices.length;
