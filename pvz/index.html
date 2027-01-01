@@ -74,6 +74,7 @@ h2{font-size:20px;margin:0 0 12px}
   background:#0a1024;border-radius:14px;border:1px dashed var(--border);margin-bottom:12px}
 .check-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:var(--card2);
   margin-bottom:6px;cursor:pointer;border:1px solid transparent;transition:.15s}
+.check-row:hover{background:#212b52}
 .check-row:has(input:checked){border-color:var(--accent);background:rgba(91,124,255,.1)}
 .check-row input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex-shrink:0}
 .pay-anim{position:fixed;inset:0;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);z-index:3000;
@@ -248,8 +249,7 @@ function priceOfUnit(order,u){
 const state={pvzId:null,pvz:null,orders:{},tab:'receive',receive:null,issue:null,return:null};
 let unsubPvz=null,unsubIdx=null;
 
-/* ============ ГЛОБАЛЬНОЕ ДЕЛЕГИРОВАНИЕ КЛИКОВ ============ */
-/* Это чинит ВСЕ кнопки: вкладки, data-receive, data-return, data-close, refuse/unrefuse */
+/* ============ ДЕЛЕГИРОВАНИЕ КЛИКОВ (клик) ============ */
 document.addEventListener('click', e => {
   const t = e.target;
   if(!t || !t.closest) return;
@@ -270,12 +270,25 @@ document.addEventListener('click', e => {
 
   const retEl = t.closest('[data-return]');
   if(retEl){ openReturnModal(retEl.dataset.return); return; }
+});
 
-  const refEl = t.closest('[data-refuse]');
-  if(refEl){ toggleRefuse(parseInt(refEl.dataset.refuse)); return; }
+/* ============ ДЕЛЕГИРОВАНИЕ ИЗМЕНЕНИЙ (чекбоксы) ============ */
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(!t || !t.closest) return;
 
-  const unrefEl = t.closest('[data-unrefuse]');
-  if(unrefEl){ toggleRefuse(parseInt(unrefEl.dataset.unrefuse)); return; }
+  const cb = t.closest('[data-issue-unit]');
+  if(cb){
+    const idx = parseInt(cb.dataset.issueUnit, 10);
+    const iss = state.issue;
+    if(!iss) return;
+    const u = iss.order.units[idx];
+    if(!u) return;
+    if(cb.checked) delete u.refusedAt;
+    else u.refusedAt = Date.now();
+    render();
+    return;
+  }
 });
 
 /* ============ АВТОРИЗАЦИЯ ============ */
@@ -451,7 +464,7 @@ function render(){
     loginRender();
   };
 
-  // Обработчики ввода (не через делегирование, т.к. нужны локальные ссылки)
+  // Обработчики ввода
   const rb=document.getElementById('receiveBoxScan');
   if(rb)rb.onclick=()=>{
     openScanner('Сканировать коробку','Наведите камеру на QR коробки или введите код',code=>{
@@ -610,8 +623,10 @@ async function finishPvzReceive(){
   if(!r)return;
   const units=r.order.units||[];
   const done=units.filter(u=>u&&u.pvzScannedAt).length;
+  // ВАЖНО: нельзя завершить приёмку, пока не отсканированы ВСЕ товары
   if(done<units.length){
-    if(!confirm(`Отсканировано ${done} из ${units.length}. Завершить приёмку?`))return;
+    toast(`Отсканируйте все товары: ${done} из ${units.length}`,'err');
+    return;
   }
   const now=Date.now();
   const updates={};
@@ -636,8 +651,8 @@ function renderIssueBlock(){
   if(!iss)return'';
   const units=iss.order.units||[];
   const cell=iss.order.cell||iss.idx.cell||'—';
-  const issued=units.filter(u=>u&&u.issuedScannedAt).length;
-  const refused=units.filter(u=>u&&u.refusedAt).length;
+  const willIssue=units.filter(u=>u&&!u.refusedAt).length;
+  const willRefuse=units.filter(u=>u&&u.refusedAt).length;
   const total=units.length;
 
   const ps=paymentSummary(iss.order);
@@ -650,28 +665,20 @@ function renderIssueBlock(){
   else if(ps.any)payBadge=`<span class="badge pending">Оплачено ${ps.paid}/${ps.total}</span>`;
   else payBadge='<span class="badge unpaid">Не оплачен</span>';
 
+  // Чекбоксы: по умолчанию все отмечены = клиент забирает.
+  // Снятие галочки = отказ от товара.
   const rows=units.map((u,i)=>{
-    const isIssued=u&&u.issuedScannedAt;
-    const isRefused=u&&u.refusedAt;
+    const isRefused=!!(u&&u.refusedAt);
     const isPaid=unitIsPaid(iss.order,u);
     const price=priceOfUnit(iss.order,u);
-    let mark='⬜';
-    if(isIssued)mark='✅';
-    else if(isRefused)mark='❌';
-    let btn='';
-    if(!isIssued){
-      btn=isRefused
-        ?`<button class="btn small ghost" data-unrefuse="${i}">Вернуть</button>`
-        :`<button class="btn small err" data-refuse="${i}">Отказ</button>`;
-    }
-    return`<div class="unit-row">
-      <span>${mark} ${esc(u.name||'—')}
-        <span class="muted">${esc(u.qr||'')}</span>
+    return`<label class="check-row">
+      <input type="checkbox" data-issue-unit="${i}" ${isRefused?'':'checked'}>
+      <span style="flex:1">${esc(u&&u.name||'—')}
+        <span class="muted">${esc(u&&u.qr||'')}</span>
         ${isPaid?'<span class="badge paid" style="margin-left:4px">Оплачен</span>':'<span class="badge unpaid" style="margin-left:4px">Не оплачен</span>'}
         <span class="muted"> · ${fmt(price)}</span>
       </span>
-      ${btn}
-    </div>`;
+    </label>`;
   }).join('');
 
   return`
@@ -680,16 +687,16 @@ function renderIssueBlock(){
       <span>Заказ <b>${esc(iss.order.code6||'')}</b> · ${esc(iss.phone)}</span>
       ${payBadge}
     </div>
-    <div class="prog"><div style="width:${total?Math.round((issued+refused)/total*100):0}%"></div></div>
     <div class="muted small" style="margin-bottom:10px">
-      Выдано: <b>${issued}</b> · Отказ: <b>${refused}</b> · Всего: <b>${total}</b>
+      К выдаче: <b>${willIssue}</b> · Отказ: <b>${willRefuse}</b> · Всего: <b>${total}</b>
     </div>
+    <div class="muted small" style="margin-bottom:6px">Отметьте товары, которые забирает клиент. Снимите галочку — отказ.</div>
     <div style="display:flex;gap:8px;margin-bottom:10px">
-      <input id="issueUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (prod…)" autocomplete="off"/>
-      <button class="btn small blue" id="issueUnitScan" style="flex:0 0 auto">📷 Сканировать</button>
+      <input id="issueUnitInput" class="input" style="margin-bottom:0" placeholder="QR товара (необязательно)" autocomplete="off"/>
+      <button class="btn small blue" id="issueUnitScan" style="flex:0 0 auto">📷</button>
     </div>
     <div style="margin-bottom:12px">${rows}</div>
-    <div id="issueReturnReasonBox" style="display:${refused>0?'block':'none'};margin-bottom:10px">
+    <div id="issueReturnReasonBox" style="display:${willRefuse>0?'block':'none'};margin-bottom:10px">
       <div class="muted small" style="margin-bottom:4px">Причина возврата (для отказанных товаров)</div>
       <select id="issueReturnReason" class="input" style="margin-bottom:0">
         <option value="Отказ при получении">Отказ при получении</option>
@@ -724,6 +731,10 @@ async function processIssueCode(code){
   if(idx.status!=='ready'){toast('Заказ ещё не принят в ПВЗ (статус: '+statusLabel(idx.status)+')','err');return;}
   const snap=await db.ref('users/'+idx.phone+'/orders/'+orderId).once('value');
   const order=snap.val()||{};
+  // При открытии выдачи убираем старые отметки refusedAt (на случай повторного открытия)
+  if(Array.isArray(order.units)){
+    order.units.forEach(u=>{ if(u && u.refusedAt && !u.issuedScannedAt) delete u.refusedAt; });
+  }
   state.issue={orderId,phone:idx.phone,idx,order};
   render();
   const cell = order.cell || idx.cell || '—';
@@ -740,23 +751,15 @@ async function applyIssueScan(qr){
   let hit=null;
   for(let i=0;i<units.length;i++){
     const u=units[i];
-    if(u&&u.qr===qr&&!u.issuedScannedAt&&!u.refusedAt){u.issuedScannedAt=Date.now();hit=u;break;}
+    if(u&&u.qr===qr){
+      // Сканированный товар = клиент забирает (убираем refusedAt, ставим галочку)
+      delete u.refusedAt;
+      hit=u; break;
+    }
   }
-  if(!hit){toast('Не найдено или уже обработано: '+qr,'err');return;}
-  await db.ref('users/'+iss.phone+'/orders/'+iss.orderId+'/units').set(units);
+  if(!hit){toast('Товар не найден: '+qr,'err');return;}
   render();
-  toast(`✅ ${hit.name||'Товар'} выдан`,'ok');
-}
-
-function toggleRefuse(index){
-  const iss=state.issue;
-  if(!iss)return;
-  const units=iss.order.units||[];
-  const u=units[index];
-  if(!u||u.issuedScannedAt)return;
-  if(u.refusedAt)delete u.refusedAt;
-  else u.refusedAt=Date.now();
-  db.ref('users/'+iss.phone+'/orders/'+iss.orderId+'/units').set(units).then(render);
+  toast(`✅ ${hit.name||'Товар'}: клиент забирает`,'ok');
 }
 
 /* ---- Анимация оплаты ---- */
@@ -786,18 +789,12 @@ async function finishIssue(){
   const iss=state.issue;
   if(!iss)return;
   const units=iss.order.units||[];
-  const issuedIdx=[],refusedIdx=[],unprocIdx=[];
+  const issuedIdx=[],refusedIdx=[];
   units.forEach((u,i)=>{
     if(!u)return;
-    if(u.issuedScannedAt)issuedIdx.push(i);
-    else if(u.refusedAt)refusedIdx.push(i);
-    else unprocIdx.push(i);
+    if(u.refusedAt) refusedIdx.push(i);
+    else issuedIdx.push(i);
   });
-
-  if(unprocIdx.length){
-    toast('Обработайте все товары: осталось '+unprocIdx.length+' шт. (выдайте сканированием или отметьте «Отказ»)','err');
-    return;
-  }
 
   let returnReason='';
   if(refusedIdx.length){
@@ -805,12 +802,17 @@ async function finishIssue(){
     returnReason=(sel&&sel.value)||'Отказ при получении';
   }
 
+  const now = Date.now();
+  // Обновляем timestamps в units
+  issuedIdx.forEach(i=>{ units[i].issuedScannedAt = now; delete units[i].refusedAt; });
+  refusedIdx.forEach(i=>{ units[i].refusedAt = now; delete units[i].issuedScannedAt; });
+
   const unpaidIssued=issuedIdx.filter(i=>!unitIsPaid(iss.order,units[i]));
   const paidRefused=refusedIdx.filter(i=>unitIsPaid(iss.order,units[i]));
 
   // 1) Возврат за оплаченные отказанные
   let refundSum=0;
-  for(const i of paidRefused)refundSum+=priceOfUnit(iss.order,units[i]);
+  for(const i of paidRefused) refundSum+=priceOfUnit(iss.order,units[i]);
   if(refundSum>0){
     try{
       await db.ref('users/'+iss.phone+'/wallet').transaction(w=>(Number(w)||0)+refundSum);
@@ -819,7 +821,7 @@ async function finishIssue(){
 
   // 2) Списание за неоплаченные выданные
   let needSum=0;
-  for(const i of unpaidIssued)needSum+=priceOfUnit(iss.order,units[i]);
+  for(const i of unpaidIssued) needSum+=priceOfUnit(iss.order,units[i]);
 
   let paidBy=null;
   if(needSum>0){
@@ -839,12 +841,9 @@ async function finishIssue(){
         reason='';
         return cur-needSum;
       });
-      if(res.committed && !reason){
-        ok=true;
-      }else{
-        failReason=reason||'Не удалось списать средства';
-      }
-    }catch(e){failReason=e.message||'Ошибка'}
+      if(res.committed && !reason){ ok=true; }
+      else { failReason=reason||'Не удалось списать средства'; }
+    }catch(e){ failReason=e.message||'Ошибка'; }
 
     if(ok){
       payAnimResult(true,'Удачно','Оплачено: '+fmt(needSum));
@@ -858,17 +857,18 @@ async function finishIssue(){
         document.getElementById('payCashBtn').onclick=()=>{payAnimHide();resolve('cash');};
         document.getElementById('payCancelBtn').onclick=()=>{payAnimHide();resolve('cancel');};
       });
-      if(choice==='cancel')return;
+      if(choice==='cancel') return;
       paidBy='cash';
     }
   }
 
-  const now=Date.now();
   const updates={};
   updates['users/'+iss.phone+'/orders/'+iss.orderId+'/units']=units;
   updates['users/'+iss.phone+'/orders/'+iss.orderId+'/issuedAt']=now;
+  // ★★★ ГЛАВНЫЙ ФИКС: пишем статус в сам заказ клиента ★★★
+  updates['users/'+iss.phone+'/orders/'+iss.orderId+'/status']='issued';
   updates['orderIndex/'+iss.orderId+'/status']='issued';
-  if(iss.order.code6)updates['codeIndex/'+iss.order.code6+'/status']='issued';
+  if(iss.order.code6) updates['codeIndex/'+iss.order.code6+'/status']='issued';
 
   if(refusedIdx.length>0){
     updates['users/'+iss.phone+'/orders/'+iss.orderId+'/returnReason']=returnReason;
@@ -878,7 +878,7 @@ async function finishIssue(){
   await db.ref().update(updates);
   toast('Выдача завершена','ok');
 
-  // 🔊 Озвучка выдачи + просьба оценить
+  // Озвучка
   const cell = iss.order.cell || iss.idx.cell || '—';
   let voiceText = '';
   if(refusedIdx.length === 0){
@@ -985,7 +985,7 @@ async function finishReturn(){
   const units = r.order.units || [];
   const checkedIndices = [];
   document.querySelectorAll('[data-return-unit]').forEach(cb => {
-    if(cb.checked && !cb.disabled) checkedIndices.push(parseInt(cb.dataset.returnUnit));
+    if(cb.checked && !cb.disabled) checkedIndices.push(parseInt(cb.dataset.returnUnit, 10));
   });
 
   if(!checkedIndices.length){
@@ -1004,14 +1004,12 @@ async function finishReturn(){
     }
   });
 
-  // Возврат денег на кошелёк
   if(refundSum > 0){
     try{
       await db.ref('users/'+r.phone+'/wallet').transaction(w => (Number(w)||0) + refundSum);
     }catch(e){ console.warn(e); }
   }
 
-  // Статус: все возвращены или частично
   const allReturned = units.every(u => u && (u.returnedAt || u.refusedAt));
   const newStatus = allReturned ? 'returned' : 'partially_returned';
 
@@ -1024,7 +1022,6 @@ async function finishReturn(){
 
   await db.ref().update(updates);
 
-  // 🔊 Озвучка возврата
   const cell = r.order.cell || r.idx.cell || '—';
   const count = checkedIndices.length;
   if(allReturned){
