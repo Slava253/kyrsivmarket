@@ -73,6 +73,11 @@ h2{font-size:20px;margin:0 0 12px}
 .prog>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
 .unit-row{display:flex;justify-content:space-between;padding:6px 8px;background:var(--card2);
   border-radius:8px;margin-bottom:4px;font-size:12px}
+.voice-toggle{background:transparent;border:1px solid var(--border);color:var(--muted);
+  width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:18px;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;padding:0;transition:.15s;flex-shrink:0}
+.voice-toggle:hover{background:var(--card);color:var(--text)}
+.voice-toggle.off{opacity:.45}
 </style>
 </head>
 <body>
@@ -136,6 +141,54 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 db.goOnline();
 
+/* ============ ОЗВУЧКА (Web Speech API) ============ */
+const VOICE_KEY = 'mkt_sc_voice';
+let voiceEnabled = (localStorage.getItem(VOICE_KEY) !== '0');
+let ruVoice = null;
+
+function initVoices(){
+  if(!('speechSynthesis' in window)) return;
+  const vs = window.speechSynthesis.getVoices();
+  if(!vs.length) return;
+  ruVoice = vs.find(v => v.lang && v.lang.startsWith('ru')) || null;
+}
+if('speechSynthesis' in window){
+  window.speechSynthesis.addEventListener('voiceschanged', initVoices);
+  initVoices();
+}
+
+function announce(text){
+  if(!voiceEnabled) return;
+  if(!('speechSynthesis' in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ru-RU';
+    u.rate = 0.95;
+    u.pitch = 1;
+    u.volume = 1;
+    if(ruVoice) u.voice = ruVoice;
+    window.speechSynthesis.speak(u);
+  }catch(e){ console.warn('[voice]', e); }
+}
+
+function toggleVoice(){
+  voiceEnabled = !voiceEnabled;
+  localStorage.setItem(VOICE_KEY, voiceEnabled ? '1' : '0');
+  updateVoiceBtn();
+  if(voiceEnabled) announce('Озвучка включена');
+  else if('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function updateVoiceBtn(){
+  const b = document.getElementById('voiceBtn');
+  if(!b) return;
+  b.textContent = voiceEnabled ? '🔊' : '🔇';
+  b.classList.toggle('off', !voiceEnabled);
+  b.title = voiceEnabled ? 'Озвучка включена' : 'Озвучка выключена';
+}
+
+/* ============ УТИЛИТЫ ============ */
 const fmt = n => new Intl.NumberFormat('ru-RU').format(Number(n)||0) + ' ₽';
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m,t){const e=document.createElement('div');e.className='toast '+(t||'');e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2800);}
@@ -238,11 +291,17 @@ function render(){
       <div class="logo-sm">Курсив <span>Маркет</span></div>
       <div style="display:flex;align-items:center;gap:8px">
         <div class="muted small">${esc(state.sc.name||state.scId)}</div>
+        <button class="voice-toggle" id="voiceBtn" title="Вкл/выкл озвучку">🔊</button>
         <button class="btn small ghost" id="btnLogout">Выйти</button>
       </div>
     </div>
     <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('')}</div>
     <div class="content">${content}</div>`;
+  // Озвучка — обновить кнопку и повесить обработчик
+  updateVoiceBtn();
+  const vb=document.getElementById('voiceBtn');
+  if(vb) vb.onclick=toggleVoice;
+
   const lg=document.getElementById('btnLogout');
   if(lg)lg.onclick=()=>{
     localStorage.removeItem('mkt_sc_id');
@@ -344,6 +403,10 @@ async function finishScReceive(){
   updates['boxHistory/'+boxCode+'/'+r.orderId]={phone:r.phone,pvzId:r.order.pvzId||'courier',ts:now};
   await db.ref().update(updates);
   toast('Приёмка в СЦ завершена','ok');
+
+  // 🔊 ГЛАВНОЕ: озвучка после завершения сортировки
+  announce('Перед отправкой товара убедитесь, что все товары находятся в коробке и коробка заклеена!');
+
   closeModal('scReceiveModal');
   state.receive=null;
 }
